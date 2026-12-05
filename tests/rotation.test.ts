@@ -34,7 +34,7 @@ describe('template rotation', () => {
 
   it('respects disabled templates', () => {
     const b = defaultBrand()
-    for (const id of ['sorot', 'bingkai', 'atas', 'kotak', 'pita']) b.templates[id]!.enabled = false
+    for (const t of TEMPLATES) if (t.id !== 'klasik' && t.id !== 'malam') b.templates[t.id]!.enabled = false
     const ids = new Set(simulateRotation([], b, 50, 9).map(p => p.templateId))
     expect([...ids].sort()).toEqual(['klasik', 'malam'])
   })

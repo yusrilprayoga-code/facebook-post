@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultBrand } from '../shared/brand'
-import { cleanText, similarity, titleCase, writeCopy } from '../shared/copy'
+import { cleanText, detectLang, similarity, sourceLang, titleCase, titleCaseEn, writeCopy } from '../shared/copy'
 import { stripMarks } from '../shared/render/text'
 
 const brand = defaultBrand()
@@ -34,4 +34,29 @@ describe('offline copy writer', () => {
       expect(c.headlines.join('|')).not.toBe(a.headlines.join('|'))
     })
   }
+})
+
+describe('English sources, offline', () => {
+  const CINNAMON = 'we Meet Cinnamon, the Adorable Little Dog Whose Ears Look Just Like Cinnamon Rolls!'
+
+  it('tells English from Indonesian', () => {
+    expect(detectLang(CINNAMON)).toBe('en')
+    expect(detectLang(cleanText(KUCING_OCR))).toBe('id')
+    expect(detectLang(LIFT)).toBe('id')
+    expect(detectLang('Presiden AS Kunjungi Jakarta, Warga Antusias Sambut di Bandara')).toBe('id')
+    expect(sourceLang({ ocr: CINNAMON })).toBe('en')
+  })
+
+  it('title-cases English the English way', () => {
+    expect(titleCaseEn('the dog that ate the iPhone in NASA lab')).toBe('The Dog That Ate the iPhone in NASA Lab')
+  })
+
+  it('keeps English copy English: no Indonesian hooks glued on', () => {
+    const c = writeCopy({ ocr: CINNAMON }, brand, 42)
+    expect(c.lang).toBe('en')
+    expect(c.headlines[0]).toBe('We Meet Cinnamon, the Adorable Little Dog Whose Ears Look Just Like Cinnamon Rolls!')
+    for (const h of c.headlines) expect(h).not.toMatch(/^(Heboh|Viral|Unik|Gemas|Wow)!/)
+    expect(c.caption.startsWith('We Meet Cinnamon')).toBe(true)
+    expect(c.caption).not.toMatch(/Kok bisa|Kamu tim/)
+  })
 })

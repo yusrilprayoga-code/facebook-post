@@ -4,7 +4,9 @@
 //   - Gemini (Google): GEMINI_API_KEY, REST generateContent with a JSON schema
 //   - NVIDIA (build.nvidia.com): NVIDIA_API_KEY, the OpenAI-style chat completions API
 // All three get the same instructions, and their answers go through the same clean-up. Only the transport
-// differs. On any problem the pipeline falls back to the offline writer.
+// differs. One call writes the copy twice: casual Indonesian and English (the editor switches with ID/EN).
+// When the chosen model is busy or down, one more try goes to a fallback; after that the pipeline falls back
+// to the offline writer.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +18,7 @@ import { AUTO_ORDER, providerLabel } from '../../shared/ai'
 import { normalizeTag } from '../../shared/brand'
 import { autoMark } from '../../shared/copy'
 import { CATEGORIES } from '../../shared/copy/kamus'
-import type { AiProvider, Brand, CopyResult, PostSource } from '../../shared/types'
+import type { AiProvider, Brand, CopyLang, CopyResult, LangCopy, PostSource } from '../../shared/types'
 
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
@@ -38,21 +40,29 @@ export interface AiPlan {
   baseUrl: string // Gemini/NVIDIA API root, no trailing slash
 }
 
-/** What every service must return (before clean-up). */
+/** What every service must return (before clean-up): Indonesian, then the same in English. */
 interface RawCopy {
   headlines: string[]
   caption: string
   hashtags: string[]
-  category: string
   label: string
+  headlines_en: string[]
+  caption_en: string
+  hashtags_en: string[]
+  label_en: string
+  category: string
 }
 
 const CopySchema = z.object({
   headlines: z.array(z.string()),
   caption: z.string(),
   hashtags: z.array(z.string()),
-  category: z.string(),
   label: z.string(),
+  headlines_en: z.array(z.string()),
+  caption_en: z.string(),
+  hashtags_en: z.array(z.string()),
+  label_en: z.string(),
+  category: z.string(),
 })
 
 // ---------- keys ----------
@@ -140,21 +150,39 @@ export function aiSetupHint(choice: Brand['aiProvider']): string {
 
 function systemPrompt(brand: Brand): string {
   const cats = CATEGORIES.map(c => c.id).join(', ')
+  const tags = brand.hashtags.join(' ') || `#${brand.pageName}`
+  const emoji = brand.emoji ? 'Boleh 1 sampai 3 emoji.' : 'Tanpa emoji.'
   return [
-    `Kamu penulis judul dan caption untuk halaman Facebook "${brand.pageName}" (${brand.pageUrl}), halaman berita ringan, viral, dan info unik berbahasa Indonesia.`,
-    'Dari gambar dan teks sumber yang diberikan, tulis judul untuk dicetak di atas gambar dan caption postingan.',
+    `Kamu penulis judul dan caption untuk halaman Facebook "${brand.pageName}" (${brand.pageUrl}), halaman berita ringan, viral, dan info unik.`,
+    'Dari gambar dan teks sumber yang diberikan, tulis judul untuk dicetak di atas gambar dan caption postingan, dua kali: dalam bahasa Indonesia dan dalam bahasa Inggris.',
     '',
-    'Aturan:',
-    '- Tulis dengan kata-katamu sendiri. Jangan menyalin kalimat sumber kata per kata; ubah susunan dan pilihan kata, tapi fakta tetap sama.',
-    '- Jangan menambah fakta, angka, nama, atau klaim yang tidak ada di sumber atau tidak terlihat di gambar.',
-    '- Judul: 6 sampai 16 kata, gaya judul berita viral Indonesia yang menarik tapi tidak menyesatkan. Huruf kapital di awal setiap kata, kecuali kata tugas di, ke, dari, dan, yang, untuk, pada, dengan, atau. Tanpa titik di akhir.',
-    '- Tandai 1 atau 2 frasa terpenting di tiap judul dengan bintang, contoh: *288 Meter*.',
-    '- Buat 5 judul dengan gaya berbeda: lugas, dengan kata pembuka singkat (contoh "Gemas!"), dengan reaksi di akhir, susunan dibalik, dan versi paling ringkas.',
-    `- Caption: 2 sampai 4 kalimat santai yang menjelaskan isi gambar, lalu satu ajakan berkomentar. ${brand.emoji ? 'Boleh 1 sampai 3 emoji.' : 'Tanpa emoji.'} Pisahkan paragraf dengan baris kosong. Jangan tulis hashtag di dalam caption.`,
-    `- hashtags: 3 sampai 6 hashtag huruf kecil tanpa spasi, selalu termasuk ${brand.hashtags.join(' ') || '#' + brand.pageName}.`,
-    `- category: salah satu dari ${cats}.`,
-    '- label: satu kata kapital untuk label kategori di gambar, contoh KUCING, WISATA, INFO.',
+    'Isi (berlaku untuk kedua bahasa):',
+    '- Sumber bisa berbahasa apa saja. Pahami maknanya lalu tulis ulang dengan kata-katamu sendiri; jangan terjemahkan kata per kata dan jangan menyalin kalimat sumber. Fakta tetap sama.',
+    '- Jangan menambah fakta, angka, nama, atau klaim yang tidak ada di sumber atau tidak terlihat di gambar. Nama orang, hewan, tempat, dan merek ditulis seperti aslinya.',
+    '- Jangan bilang sesuatu viral, heboh, atau ramai dibicarakan kalau sumbernya tidak bilang begitu. Jangan menebak jenis kelamin hewan atau orang yang tidak disebutkan (di bahasa Inggris pakai namanya, "it", atau "they").',
     '- Tulisan logo atau watermark di gambar bukan bagian dari isi berita; jangan jadikan bahan judul.',
+    '- Judul menarik dan bikin penasaran, tapi tidak menyesatkan dan tidak clickbait palsu.',
+    '- Tandai 1 atau 2 frasa terpenting di tiap judul dengan bintang, contoh: *288 Meter*.',
+    '- Buat 5 judul dengan gaya berbeda: lugas, dengan kata pembuka singkat, dengan reaksi di akhir, susunan dibalik, dan versi paling ringkas.',
+    '- Ajakan di caption berupa pertanyaan yang wajar. Jangan memancing interaksi seperti "tag temanmu", "ketik AMIN", atau "share kalau setuju" (Facebook menurunkan jangkauan post seperti itu).',
+    '',
+    'Versi bahasa Indonesia (headlines, caption, hashtags, label):',
+    '- Bahasa santai dan tidak baku, seperti admin halaman viral yang ngobrol dengan pengikutnya. Pakai kata sehari-hari seperti nyari, bikin, banget, nggak, aja, udah, gemes, kece, ternyata, auto. Di caption boleh partikel seperti sih, deh, nih, lho, kok.',
+    '- Hindari kata yang kaku dan formal seperti mencari, sangat, tidak, merupakan, tersebut, adalah, sebuah. Tetap sopan dan mudah dibaca: tanpa singkatan alay (yg, bgt, gk) dan tanpa kata kasar.',
+    '- Jangan sisakan kalimat bahasa Inggris, kecuali nama atau istilah yang memang biasa dipakai orang Indonesia.',
+    '- headlines: 5 judul, 6 sampai 16 kata. Huruf kapital di awal setiap kata, kecuali kata tugas di, ke, dari, dan, yang, untuk, pada, dengan, atau. Tanpa titik di akhir. Contoh kata pembuka: "Gemes Banget!", "Auto Melongo!".',
+    `- caption: 2 sampai 4 kalimat santai yang menjelaskan isi gambar, lalu satu pertanyaan ajakan berkomentar. ${emoji} Pisahkan paragraf dengan baris kosong. Jangan tulis hashtag di dalam caption.`,
+    `- hashtags: 3 sampai 6 hashtag huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
+    '- label: satu kata kapital untuk label kategori di gambar, contoh KUCING, WISATA, INFO.',
+    '',
+    'Versi bahasa Inggris (headlines_en, caption_en, hashtags_en, label_en):',
+    '- Bahasa Inggris yang natural dan catchy seperti judul viral yang ditulis penutur asli, bukan terjemahan kaku dari versi Indonesia.',
+    '- headlines_en: 5 judul, 6 sampai 14 kata, Title Case, tanpa titik di akhir.',
+    `- caption_en: 2 sampai 4 kalimat santai, lalu satu pertanyaan ajakan berkomentar. ${emoji} Tanpa hashtag di dalam caption.`,
+    `- hashtags_en: 3 sampai 6 hashtag bahasa Inggris huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
+    '- label_en: satu kata kapital bahasa Inggris, contoh CAT, TRAVEL, INFO.',
+    '',
+    `category: salah satu dari ${cats}.`,
   ].join('\n')
 }
 
@@ -163,7 +191,8 @@ function jsonFormat(): string {
   return [
     '',
     'Jawab HANYA dengan satu objek JSON, tanpa teks lain dan tanpa ```, dengan kunci persis seperti ini:',
-    '{"headlines": ["judul 1", "judul 2", "judul 3", "judul 4", "judul 5"], "caption": "…", "hashtags": ["#…"], "category": "…", "label": "…"}',
+    '{"headlines": ["judul 1", "judul 2", "judul 3", "judul 4", "judul 5"], "caption": "…", "hashtags": ["#…"], "label": "…", '
+    + '"headlines_en": ["title 1", "title 2", "title 3", "title 4", "title 5"], "caption_en": "…", "hashtags_en": ["#…"], "label_en": "…", "category": "…"}',
   ].join('\n')
 }
 
@@ -182,10 +211,14 @@ const COPY_JSON_SCHEMA = {
     headlines: { type: 'array', items: { type: 'string' } },
     caption: { type: 'string' },
     hashtags: { type: 'array', items: { type: 'string' } },
-    category: { type: 'string', enum: CATEGORIES.map(c => c.id) },
     label: { type: 'string' },
+    headlines_en: { type: 'array', items: { type: 'string' } },
+    caption_en: { type: 'string' },
+    hashtags_en: { type: 'array', items: { type: 'string' } },
+    label_en: { type: 'string' },
+    category: { type: 'string', enum: CATEGORIES.map(c => c.id) },
   },
-  required: ['headlines', 'caption', 'hashtags', 'category', 'label'],
+  required: ['headlines', 'caption', 'hashtags', 'label', 'headlines_en', 'caption_en', 'hashtags_en', 'label_en', 'category'],
 }
 
 // ---------- answers ----------
@@ -207,30 +240,46 @@ export function parseCopyJson(text: string): RawCopy {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const list = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []).map(x => String(x ?? '').trim()).filter(Boolean)
   const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+  // "#a #b" as one string is common too
+  const tags = (v: unknown) => list(v).flatMap(s => s.split(/[\s,]+/)).filter(Boolean)
   const out: RawCopy = {
     headlines: list(o.headlines),
     caption: str(o.caption),
-    // "#a #b" as one string is common too
-    hashtags: list(o.hashtags).flatMap(s => s.split(/[\s,]+/)).filter(Boolean),
-    category: str(o.category),
+    hashtags: tags(o.hashtags),
     label: str(o.label),
+    headlines_en: list(o.headlines_en),
+    caption_en: str(o.caption_en),
+    hashtags_en: tags(o.hashtags_en),
+    label_en: str(o.label_en),
+    category: str(o.category),
   }
   if (!out.headlines.length) throw new Error('Jawaban AI kosong.')
   return out
 }
 
-function finishCopy(out: RawCopy, brand: Brand): CopyResult {
-  const tags = [...new Set([...brand.hashtags, ...out.hashtags].map(normalizeTag).filter(Boolean))].slice(0, 6)
-  // hashtags live in their own field; drop any the model still put at the end of the caption
-  const caption = out.caption.trim().replace(/(\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim()
-  const category = CATEGORIES.some(c => c.id === out.category) ? out.category : 'umum'
+function tidy(lang: CopyLang, headlines: string[], caption: string, hashtags: string[], label: string, brand: Brand): LangCopy {
   return {
-    headlines: out.headlines.map(h => autoMark(h.trim().replace(/[.]$/, ''))).filter(Boolean).slice(0, 6),
-    caption,
-    hashtags: tags,
-    category,
-    label: (out.label || 'INFO').trim().toUpperCase().slice(0, 18),
+    lang,
+    headlines: headlines.map(h => autoMark(h.trim().replace(/[.]$/, ''))).filter(Boolean).slice(0, 6),
+    // hashtags live in their own field; drop any the model still put at the end of the caption
+    caption: caption.trim().replace(/(\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim(),
+    hashtags: [...new Set([...brand.hashtags, ...hashtags].map(normalizeTag).filter(Boolean))].slice(0, 6),
+    label: (label || 'INFO').trim().toUpperCase().slice(0, 18),
+  }
+}
+
+/** The answer as the post's copy: `lang` in front (when the model wrote it), the other language kept aside. */
+export function finishCopy(out: RawCopy, brand: Brand, lang: CopyLang): CopyResult {
+  const id = tidy('id', out.headlines, out.caption, out.hashtags, out.label, brand)
+  const en = out.headlines_en.length ? tidy('en', out.headlines_en, out.caption_en, out.hashtags_en, out.label_en, brand) : null
+  const [main, other] = lang === 'en' && en ? [en, id] : [id, en]
+  const { lang: mainLang, ...fields } = main
+  return {
+    ...fields,
+    category: CATEGORIES.some(c => c.id === out.category) ? out.category : 'umum',
     mode: 'ai',
+    lang: mainLang,
+    ...(other ? { other } : {}),
   }
 }
 
@@ -386,14 +435,53 @@ async function jpegFor(img: Image, maxSide: number, quality: number): Promise<Bu
 
 // ---------- entry points ----------
 
-export async function aiCopy(source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan): Promise<CopyResult> {
+export async function aiCopy(source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan, lang: CopyLang = brand.copyLang): Promise<CopyResult> {
   const system = systemPrompt(brand)
   const user = userText(source)
   let raw: RawCopy
   if (plan.provider === 'claude') raw = await writeWithClaude(plan, system, user, img ? await jpegFor(img, 1280, 88) : null)
   else if (plan.provider === 'gemini') raw = await writeWithGemini(plan, system + jsonFormat(), user, img ? await jpegFor(img, 1280, 85) : null)
   else raw = await writeWithNvidia(plan, system + jsonFormat(), user, img ? await jpegFor(img, 896, 80) : null)
-  return finishCopy(raw, brand)
+  return finishCopy(raw, brand, lang)
+}
+
+/** A failure worth one more try on another model: busy, rate-limited, timed out, or a server error. */
+export function isPassingError(err: unknown): boolean {
+  if (err instanceof AiHttpError) return err.status === 408 || err.status === 429 || err.status >= 500
+  if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.APIConnectionError) return true
+  return err instanceof Error && /terlalu lama menjawab|tidak bisa terhubung/.test(err.message)
+}
+
+/** What to try after a passing failure: the service's default model, or (on auto) the next service with a key. */
+export function fallbackPlan(plan: AiPlan, brand: Brand, cfg: AiConfig, ready: (p: AiProvider) => boolean = providerReady): AiPlan | null {
+  const def = defaultModels(cfg)[plan.provider]
+  if (def && def !== plan.model) return { ...plan, model: def }
+  if (brand.aiProvider !== 'auto') return null
+  const rest = AUTO_ORDER.slice(AUTO_ORDER.indexOf(plan.provider) + 1)
+  return planAi(brand, cfg, p => rest.includes(p) && ready(p))
+}
+
+export interface AiWrite {
+  copy: CopyResult
+  plan: AiPlan // the one that wrote it
+  firstError?: string // why the first choice did not
+}
+
+/** aiCopy with one more try on a fallback model when the chosen one is busy or down. */
+export async function aiCopyWithFallback(
+  source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan, cfg: AiConfig, lang: CopyLang = brand.copyLang,
+): Promise<AiWrite> {
+  try {
+    return { copy: await aiCopy(source, brand, img, plan, lang), plan }
+  } catch (err) {
+    const next = isPassingError(err) ? fallbackPlan(plan, brand, cfg) : null
+    if (!next) throw err
+    try {
+      return { copy: await aiCopy(source, brand, img, next, lang), plan: next, firstError: aiErrorText(err) }
+    } catch (err2) {
+      throw new Error(`${aiErrorText(err)}; cadangan ${providerLabel(next.provider)} (${next.model}) juga gagal: ${aiErrorText(err2)}`)
+    }
+  }
 }
 
 /** A short reason for the notes when the AI call fails. */

@@ -3,6 +3,7 @@
 // the optional AI writer, and where files are kept.
 import { AI_MODELS, AI_PROVIDERS, AUTO_ORDER, providerLabel } from '~~/shared/ai'
 import { normalizeTag } from '~~/shared/brand'
+import { LANGS } from '~~/shared/copy/lang'
 import { FONT_FAMILIES } from '~~/shared/fonts'
 import type { RenderDoc } from '~~/shared/render/draw'
 import type { AiProvider, Brand, PostDoc } from '~~/shared/types'
@@ -246,6 +247,16 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
 
         <section class="sec">
           <h2 class="slug slug-rule">04 · Caption</h2>
+          <div>
+            <p class="label">Bahasa judul &amp; caption post baru</p>
+            <div class="seg">
+              <button v-for="l in LANGS" :key="l.id" type="button" :class="{ on: form.copyLang === l.id }" @click="form.copyLang = l.id">{{ l.label }}</button>
+            </div>
+            <p class="hint">
+              AI selalu menulis dua versi: bahasa Indonesia santai (tidak baku) dan bahasa Inggris. Di editor, pindah dengan tombol
+              ID / EN di bagian Judul. Tanpa AI, judul mengikuti bahasa sumbernya.
+            </p>
+          </div>
           <div>
             <label class="label" for="ht">Hashtag yang selalu ikut</label>
             <input id="ht" v-model="tagText" class="field mono" placeholder="#neotivee">

@@ -1,6 +1,7 @@
 // POST /api/posts/:id/copy { mode: 'offline' | 'ai', part?: 'all' | 'headlines' | 'caption', seed? }
-// New headline options and/or caption for the post.
-import { rewriteCaption } from '../../../../shared/copy'
+// New headline options and/or caption for the post, in the language the post is showing.
+import { rewriteCaption, sourceLang } from '../../../../shared/copy'
+import { applyCopy, langName, postLang } from '../../../../shared/copy/lang'
 import { newSeed } from '../../../../shared/random'
 
 export default defineEventHandler(async (event) => {
@@ -10,17 +11,30 @@ export default defineEventHandler(async (event) => {
   const mode = body.mode === 'ai' ? 'ai' : 'offline'
   const part = body.part === 'caption' || body.part === 'headlines' ? body.part : 'all'
   const seed = typeof body.seed === 'number' && Number.isFinite(body.seed) ? body.seed : newSeed()
+  const lang = postLang(post)
 
-  if (mode === 'offline' && !post.source.ocr?.trim() && !post.source.text?.trim()) {
-    throw createError({ statusCode: 400, message: 'Belum ada teks sumber. Isi "Teks sumber" dulu, atau pakai AI (bisa membaca gambar).' })
-  }
-  if (mode === 'offline' && part === 'caption') {
-    const { caption, hashtags } = rewriteCaption(post.source, await readBrand(), seed)
-    return updatePost(id, p => ({ ...p, caption, hashtags }))
+  if (mode === 'offline') {
+    if (!post.source.ocr?.trim() && !post.source.text?.trim()) {
+      throw createError({ statusCode: 400, message: 'Belum ada teks sumber. Isi "Teks sumber" dulu, atau pakai AI (bisa membaca gambar).' })
+    }
+    // the offline writer keeps the source's language; it cannot translate
+    const from = sourceLang(post.source)
+    if (from !== lang) {
+      throw createError({
+        statusCode: 400,
+        message: `Penulis offline hanya menulis dalam bahasa sumbernya (${langName(from)}). Untuk judul bahasa ${langName(lang)} yang lain, pakai tombol AI.`,
+      })
+    }
+    if (part === 'caption') {
+      const { caption, hashtags } = rewriteCaption(post.source, await readBrand(), seed)
+      return updatePost(id, p => ({ ...p, caption, hashtags }))
+    }
   }
 
-  const { copy } = await recopy(post, mode, seed)
+  const { copy } = await recopy(post, mode, seed, lang)
   return updatePost(id, (p) => {
+    // everything (AI): both languages are new
+    if (part === 'all' && mode === 'ai') return applyCopy(p, copy)
     const next = { ...p, copyMode: copy.mode }
     if (part !== 'caption' && copy.headlines.length) {
       next.headlineOptions = copy.headlines

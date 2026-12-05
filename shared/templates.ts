@@ -90,6 +90,10 @@ function urlV(b: BuildInput, cx: number, color: string): NonNullable<TextExtras[
   return { cx, text: b.brand.pageUrl, size: 23, weight: 500, font: 'Montserrat', color }
 }
 
+function pageUrl(b: BuildInput, x: number, y: number, anchor: Anchor, color: string, alpha = 0.75, size = 22, shadow = false): LabelLayer {
+  return { kind: 'label', x, y, anchor, text: b.brand.pageUrl, font: 'Montserrat', size, weight: 600, color, alpha, shadow }
+}
+
 const klasik: TemplateDef = {
   id: 'klasik',
   name: 'Klasik Putih',
@@ -304,7 +308,218 @@ const pita: TemplateDef = {
   },
 }
 
-export const TEMPLATES: TemplateDef[] = [klasik, malam, sorot, bingkai, atas, kotak, pita]
+const kartu: TemplateDef = {
+  id: 'kartu',
+  name: 'Kartu',
+  blurb: 'Foto penuh, judul di kartu membulat yang melayang di bagian bawah.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  space: { tone: ['light', 'light', 'dark'], strip: [false], side: ['left'], logo: ['tr', 'tl'], highlight: [true, true, false] },
+  build(b) {
+    const dark = b.knobs.tone === 'dark'
+    const card = dark ? '#151517' : PAPER
+    const ink = dark ? '#FFFFFF' : INK
+    const m = 46
+    const pad = 58
+    const ch = Math.round(lerp(420, 490, b.knobs.panel))
+    const cy = H - m - ch
+    const foot = H - m - 58 // middle of the card's bottom row
+    return [
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: H }, view: { x: 0, y: 0, w: W, h: cy } },
+      { kind: 'gradient', rect: { x: 0, y: cy - 280, w: W, h: H - cy + 280 }, stops: [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.5)']] },
+      { kind: 'fill', rect: { x: m, y: cy, w: W - 2 * m, h: ch }, color: card, radius: 30, shadow: { color: 'rgba(0,0,0,0.4)', blur: 48, y: 16 } },
+      {
+        kind: 'text',
+        rect: { x: m + pad, y: cy + 52, w: W - 2 * (m + pad), h: foot - 44 - (cy + 52) },
+        text: b.headline,
+        style: head(b, { color: ink, maxSize: 60, minSize: 32, lineHeight: 1.1, align: 'left', valign: 'middle', highlight: hl(b, card), maxLines: 5, balance: false }),
+      },
+      { kind: 'fill', rect: { x: m + pad, y: foot - 7, w: 14, h: 14 }, color: b.knobs.accent, radius: 7 },
+      pageUrl(b, m + pad + 28, foot, 'lc', ink, 0.7, 21),
+      logo(b, 80),
+      ...credit(b, W - m - 6, cy - 22, 'br'),
+    ]
+  },
+}
+
+const siaran: TemplateDef = {
+  id: 'siaran',
+  name: 'Siaran',
+  blurb: 'Gaya berita TV: tab label kategori, judul di bilah lebar, pita alamat halaman di dasar.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  usesLabel: true,
+  space: { tone: ['light', 'light', 'dark'], strip: [false], side: ['left'], logo: ['tr', 'tl'], highlight: [true, false] },
+  build(b) {
+    const dark = b.knobs.tone === 'dark'
+    const bar = dark ? NIGHT : PAPER
+    const ink = dark ? '#FFFFFF' : INK
+    const a = b.knobs.accent
+    const tick = 68
+    const bh = Math.round(lerp(330, 400, b.knobs.panel))
+    const by = H - tick - bh
+    const label = (b.label.trim() || 'INFO').toLocaleUpperCase('id-ID')
+    return [
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: by } },
+      { kind: 'gradient', rect: { x: 0, y: by - 240, w: W, h: 240 }, stops: [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.38)']] },
+      { kind: 'fill', rect: { x: 0, y: by, w: W, h: bh }, color: bar },
+      { kind: 'fill', rect: { x: 0, y: by, w: 16, h: bh }, color: a },
+      { kind: 'label', x: 64, y: by, anchor: 'bl', text: label, font: 'Montserrat', size: 27, weight: 800, color: inkOn(a), bg: a, padX: 24, padY: 13, tracking: 0.08 },
+      {
+        kind: 'text',
+        rect: { x: 64, y: by + 40, w: W - 128, h: bh - 40 - 36 },
+        text: b.headline,
+        style: head(b, { color: ink, maxSize: 60, minSize: 32, lineHeight: 1.1, align: 'left', valign: 'middle', highlight: hl(b, bar), maxLines: 5, balance: false }),
+      },
+      { kind: 'fill', rect: { x: 0, y: H - tick, w: W, h: tick }, color: dark ? '#222225' : '#0B0B0B' }, // a shade apart from a dark bar
+      { kind: 'fill', rect: { x: 64, y: H - tick / 2 - 6, w: 12, h: 12 }, color: a },
+      { kind: 'label', x: 92, y: H - tick / 2, anchor: 'lc', text: b.brand.pageUrl.toLocaleUpperCase('id-ID'), font: 'Montserrat', size: 20, weight: 700, color: '#FFFFFF', alpha: 0.92, tracking: 0.12 },
+      logo(b, 80),
+      ...credit(b, W - 40, by - 20, 'br'),
+    ]
+  },
+}
+
+const miring: TemplateDef = {
+  id: 'miring',
+  name: 'Miring',
+  blurb: 'Panel bertepi miring dengan garis aksen diagonal, alamat halaman di sudut yang tinggi.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  space: { tone: ['light', 'light', 'dark'], strip: [false], side: ['left', 'right'], logo: ['tr', 'tl'], highlight: [true, false] },
+  build(b) {
+    const dark = b.knobs.tone === 'dark'
+    const bg = dark ? NIGHT : PAPER
+    const ink = dark ? '#FFFFFF' : INK
+    const left = b.knobs.side === 'left'
+    const mid = Math.round(H * lerp(0.575, 0.625, b.knobs.panel))
+    const rise = 58
+    // the edge climbs towards the side that carries the page address
+    const yL = left ? mid - rise : mid + rise
+    const yR = left ? mid + rise : mid - rise
+    const low = mid + rise
+    const band = 16
+    const gap = 12
+    return [
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: low }, view: { x: 0, y: 0, w: W, h: mid - rise } },
+      { kind: 'shape', points: [[0, yL - gap - band], [W, yR - gap - band], [W, yR - gap], [0, yL - gap]], color: b.knobs.accent },
+      { kind: 'shape', points: [[0, yL], [W, yR], [W, H], [0, H]], color: bg },
+      pageUrl(b, left ? 92 : W - 92, mid - rise + 58, left ? 'lc' : 'rc', ink, 0.7, 21),
+      {
+        kind: 'text',
+        rect: { x: 92, y: low + 34, w: W - 184, h: H - low - 34 - 70 },
+        text: b.headline,
+        style: head(b, { color: ink, maxSize: 60, minSize: 32, lineHeight: 1.1, align: 'left', valign: 'middle', highlight: hl(b, bg), maxLines: 6, balance: false }),
+      },
+      logo(b, 80),
+      ...credit(b, left ? W - 30 : 30, low - gap - band - 22, left ? 'br' : 'bl'),
+    ]
+  },
+}
+
+const stiker: TemplateDef = {
+  id: 'stiker',
+  name: 'Stiker',
+  blurb: 'Foto penuh, tiap baris judul berlatar kotak seperti potongan stiker.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  space: { tone: ['light', 'light', 'dark'], strip: [false], side: ['left'], logo: ['tr', 'tl'], highlight: [true, true, false] },
+  build(b) {
+    const dark = b.knobs.tone === 'dark'
+    const box = dark ? '#111111' : PAPER
+    const ink = dark ? '#FFFFFF' : INK
+    const top = Math.round(H * lerp(0.47, 0.54, b.knobs.panel))
+    return [
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: H }, view: { x: 0, y: 0, w: W, h: top } },
+      { kind: 'gradient', rect: { x: 0, y: top - 160, w: W, h: H - top + 160 }, stops: [[0, 'rgba(0,0,0,0)'], [0.6, 'rgba(0,0,0,0.38)'], [1, 'rgba(0,0,0,0.7)']] },
+      {
+        kind: 'text',
+        rect: { x: 92, y: top, w: W - 184, h: H - top - 128 },
+        text: b.headline,
+        style: head(b, {
+          color: ink, maxSize: 60, minSize: 32, lineHeight: 1.3, align: 'left', valign: 'bottom', highlight: hl(b, box), maxLines: 6, balance: false,
+          lineBox: { color: box, padX: 0.26, padY: 0.08 },
+        }),
+      },
+      { kind: 'fill', rect: { x: 76, y: H - 70 - 3, w: 40, h: 6 }, color: b.knobs.accent },
+      pageUrl(b, 76 + 40 + 16, H - 70, 'lc', '#FFFFFF', 0.92, 22, true),
+      logo(b, 80),
+      ...credit(b, W - 76, H - 70, 'rc'),
+    ]
+  },
+}
+
+const tegas: TemplateDef = {
+  id: 'tegas',
+  name: 'Blok Tegas',
+  blurb: 'Kotak judul bergaris tebal dengan bayangan blok warna, menumpang di tepi foto.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  space: { tone: ['light', 'light', 'dark'], strip: [false], side: ['left'], logo: ['tr', 'tl'], highlight: [true, true, false] },
+  build(b) {
+    const dark = b.knobs.tone === 'dark'
+    const bg = dark ? '#161616' : '#F2EEE4'
+    const edge = dark ? '#F2EEE4' : INK
+    const boxBg = dark ? NIGHT : PAPER
+    const ink = dark ? '#FFFFFF' : INK
+    const ph = Math.round(H * lerp(0.6, 0.65, b.knobs.panel))
+    const off = 16 // the colour block peeks out by this much
+    const bw = 6 // border
+    const x = 60
+    const w = W - 2 * x - off
+    const y = ph - 112
+    const h = H - y - 118
+    return [
+      { kind: 'fill', rect: { x: 0, y: 0, w: W, h: H }, color: bg },
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: ph }, view: { x: 0, y: 0, w: W, h: y } },
+      { kind: 'fill', rect: { x: x + off, y: y + off, w, h }, color: b.knobs.accent },
+      { kind: 'fill', rect: { x, y, w, h }, color: edge },
+      { kind: 'fill', rect: { x: x + bw, y: y + bw, w: w - 2 * bw, h: h - 2 * bw }, color: boxBg },
+      {
+        kind: 'text',
+        rect: { x: x + 50, y: y + 44, w: w - 100, h: h - 88 },
+        text: b.headline,
+        style: head(b, { color: ink, maxSize: 60, minSize: 32, lineHeight: 1.12, align: 'left', valign: 'middle', highlight: hl(b, boxBg, 'marker'), maxLines: 6, balance: false }),
+      },
+      pageUrl(b, x, H - 50, 'bl', ink, 0.75),
+      logo(b, 80),
+      ...credit(b, W - 30, y - 22, 'br'),
+    ]
+  },
+}
+
+const warna: TemplateDef = {
+  id: 'warna',
+  name: 'Blok Warna',
+  blurb: 'Panel penuh warna aksen, judul besar, kata kunci diblok dengan warna kebalikannya.',
+  size: { w: W, h: H },
+  defaultWeight: 1,
+  space: { tone: ['light'], strip: [false], side: ['left'], logo: ['tr', 'tl'], highlight: [true, true, false] },
+  build(b) {
+    const a = b.knobs.accent
+    const ink = inkOn(a)
+    const top = Math.round(H * lerp(0.56, 0.61, b.knobs.panel))
+    return [
+      { kind: 'photo', rect: { x: 0, y: 0, w: W, h: top } },
+      { kind: 'fill', rect: { x: 0, y: top, w: W, h: H - top }, color: a },
+      {
+        kind: 'text',
+        rect: { x: 90, y: top + 54, w: W - 180, h: H - top - 54 - 118 },
+        text: b.headline,
+        style: head(b, {
+          color: ink, maxSize: 66, minSize: 34, lineHeight: 1.08, align: 'left', valign: 'middle', maxLines: 6, balance: false,
+          highlight: b.knobs.highlight ? { mode: 'marker', color: ink, text: a } : null,
+        }),
+      },
+      { kind: 'fill', rect: { x: 90, y: H - 62 - 3, w: 46, h: 6 }, color: ink },
+      pageUrl(b, 90 + 46 + 18, H - 62, 'lc', ink, 0.9),
+      logo(b, 80),
+      ...credit(b, W - 30, top - 18, 'br'),
+    ]
+  },
+}
+
+export const TEMPLATES: TemplateDef[] = [klasik, malam, sorot, bingkai, atas, kotak, pita, kartu, siaran, miring, stiker, tegas, warna]
 
 export function getTemplate(id: string): TemplateDef {
   return TEMPLATES.find(t => t.id === id) ?? klasik

@@ -6,17 +6,21 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { loadImage } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AiHttpError, aiCopy, aiErrorText, parseCopyJson, planAi } from '../server/utils/ai'
+import { AiHttpError, aiCopy, aiCopyWithFallback, aiErrorText, fallbackPlan, isPassingError, parseCopyJson, planAi } from '../server/utils/ai'
 import type { AiConfig, AiPlan } from '../server/utils/ai'
 import { defaultBrand, normalizeBrand } from '../shared/brand'
 import { fixture } from './helpers'
 
 const ANSWER = {
-  headlines: ['Sadar Kamera, Kucing Oren Ini Langsung Pasang Pose Terbaik', 'Gemas! Kucing Oren Ini Tahu Cara Bergaya di Depan Kamera'],
-  caption: 'Kucing oren ini langsung berpose begitu melihat kamera.\n\nKucing kamu suka difoto juga? #kucing #lucu',
+  headlines: ['Sadar Kamera, Kucing Oren Ini Langsung Pasang Pose Terbaik', 'Gemes Banget! Kucing Oren Ini Udah Tahu Cara Gaya di Depan Kamera'],
+  caption: 'Kucing oren ini langsung pose begitu lihat kamera.\n\nKucing kamu suka difoto juga nggak? #kucing #lucu',
   hashtags: ['#kucing', 'lucu'],
-  category: 'hewan',
   label: 'kucing',
+  headlines_en: ['This Orange Cat Strikes a *Perfect Pose* the Moment It Sees the Camera', 'Camera-Ready! This Orange Cat Knows Exactly How to Pose'],
+  caption_en: 'This orange cat struck a pose the second it noticed the camera.\n\nDoes your cat love photos too? #cat',
+  hashtags_en: ['#cat', '#cute'],
+  label_en: 'cat',
+  category: 'hewan',
 }
 
 interface Seen { url: string; headers: IncomingMessage['headers']; body: any }
@@ -41,6 +45,9 @@ beforeAll(async () => {
         return reply(res, 200, {
           candidates: [{ content: { parts: [{ text: 'menimbang judul…', thought: true }, { text: JSON.stringify(ANSWER) }] }, finishReason: 'STOP' }],
         })
+      }
+      if (url === '/gemini/models/gemini-overloaded:generateContent') {
+        return reply(res, 503, { error: { code: 503, message: 'The model is overloaded. Please try again later.', status: 'UNAVAILABLE' } })
       }
       if (url === '/gemini/models/gemini-badkey:generateContent') {
         return reply(res, 400, { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' }] } })
@@ -86,13 +93,45 @@ describe('AI writer: Gemini', () => {
     expect(parts[0].inlineData.data.length).toBeGreaterThan(5000)
     expect(parts[1].text).toContain('KUCING OREN')
     expect(req.body.generationConfig.responseMimeType).toBe('application/json')
-    expect(req.body.generationConfig.responseJsonSchema.required).toContain('headlines')
+    expect(req.body.generationConfig.responseJsonSchema.required).toEqual(expect.arrayContaining(['headlines', 'headlines_en', 'caption_en']))
 
     expect(copy.mode).toBe('ai')
+    expect(copy.lang).toBe('id')
     expect(copy.headlines).toHaveLength(2)
     expect(copy.caption).not.toMatch(/#kucing/) // hashtags stay in their own field
     expect(copy.hashtags).toEqual(['#neotivee', '#kucing', '#lucu'])
     expect(copy.label).toBe('KUCING')
+    // the English version comes along in the same answer
+    expect(copy.other?.lang).toBe('en')
+    expect(copy.other?.headlines[0]).toContain('*Perfect Pose*')
+    expect(copy.other?.caption).not.toMatch(/#cat/)
+    expect(copy.other?.hashtags).toEqual(['#neotivee', '#cat', '#cute'])
+    expect(copy.other?.label).toBe('CAT')
+  })
+
+  it('asks for casual Indonesian and natural English', () => {
+    const sys: string = seen[0]!.body.systemInstruction.parts[0].text
+    expect(sys).toContain('tidak baku')
+    expect(sys).toContain('headlines_en')
+    expect(sys).toMatch(/tag temanmu/) // no engagement bait
+  })
+
+  it('puts English in front when asked', async () => {
+    const copy = await aiCopy(source, defaultBrand(), null, plan({}), 'en')
+    expect(copy.lang).toBe('en')
+    expect(copy.headlines[0]).toContain('Orange Cat')
+    expect(copy.other?.lang).toBe('id')
+    expect(copy.other?.headlines[0]).toContain('Kucing Oren')
+  })
+
+  it('tries the default model once when the chosen one is busy', async () => {
+    seen.length = 0
+    const cfg = { aiModel: 'claude-opus-5-5', aiEffort: 'medium', geminiModel: 'gemini-test', geminiBaseUrl: `${base}/gemini`, nvidiaModel: 'x', nvidiaBaseUrl: `${base}/nvidia` }
+    const w = await aiCopyWithFallback(source, defaultBrand(), null, plan({ model: 'gemini-overloaded' }), cfg)
+    expect(seen.map(r => r.url)).toEqual(['/gemini/models/gemini-overloaded:generateContent', '/gemini/models/gemini-test:generateContent'])
+    expect(w.plan.model).toBe('gemini-test')
+    expect(w.firstError).toBe('server Gemini sedang bermasalah (HTTP 503)')
+    expect(w.copy.headlines[0]).toContain('Kucing Oren')
   })
 
   it('explains an invalid key', async () => {
@@ -161,10 +200,23 @@ describe('AI service choice', () => {
     expect(b.aiModels).toEqual({ gemini: 'gemini-3.6-flash' })
   })
 
-  it('reads JSON wrapped in thinking and prose', () => {
+  it('reads JSON wrapped in thinking and prose; the English part may be missing', () => {
     expect(parseCopyJson(`<think>{"x":1}</think> Oke: {"headlines":["A"],"caption":"c","hashtags":"#a,#b","category":"umum","label":"x"} selesai`)).toEqual({
-      headlines: ['A'], caption: 'c', hashtags: ['#a', '#b'], category: 'umum', label: 'x',
+      headlines: ['A'], caption: 'c', hashtags: ['#a', '#b'], category: 'umum', label: 'x', headlines_en: [], caption_en: '', hashtags_en: [], label_en: '',
     })
     expect(() => parseCopyJson('maaf, tidak bisa')).toThrow('bukan JSON')
+  })
+
+  it('falls back on a busy service only: its default model first, then (on auto) the next service', () => {
+    const brand = defaultBrand()
+    const chosen = planAi({ ...brand, aiModels: { gemini: 'gemini-3.9-preview' } }, cfg, p => p === 'gemini')!
+    expect(fallbackPlan(chosen, brand, cfg, () => true)?.model).toBe('gemini-3.8-flash')
+    const onDefault = planAi(brand, cfg, p => p !== 'claude')!
+    expect(onDefault.provider).toBe('gemini')
+    expect(fallbackPlan(onDefault, brand, cfg, p => p !== 'claude')?.provider).toBe('nvidia')
+    expect(fallbackPlan(onDefault, { ...brand, aiProvider: 'gemini' }, cfg, () => true)).toBeNull()
+    expect(isPassingError(new AiHttpError('gemini', 503, 'overloaded'))).toBe(true)
+    expect(isPassingError(new AiHttpError('nvidia', 429, ''))).toBe(true)
+    expect(isPassingError(new AiHttpError('gemini', 400, 'API_KEY_INVALID'))).toBe(false)
   })
 })

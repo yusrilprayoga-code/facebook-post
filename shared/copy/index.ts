@@ -5,7 +5,7 @@ import { normalizeTag } from '../brand'
 import { chance, hashString, mulberry32, pick, shuffle } from '../random'
 import type { Rng } from '../random'
 import { stripMarks } from '../render/text'
-import type { Brand, CopyResult, PostSource } from '../types'
+import type { Brand, CopyLang, CopyResult, PostSource } from '../types'
 import {
   ACRONYMS, CATEGORIES, MOMEN_SUBJECTS, POWER_WORDS, PROPER, PURPOSE_WORDS, SINONIM, SITUATIONAL, SMALL_WORDS, STOPWORDS, SUBJECTS,
 } from './kamus'
@@ -397,10 +397,83 @@ export function buildCaption(main: string, extra: string, cat: CategoryPack, bra
   return { caption: [opener, body.join(' '), cta].join('\n\n'), hashtags }
 }
 
+// ---------- English sources ----------
+// The offline writer cannot translate: an English source gets clean English copy (no Indonesian hooks glued
+// onto English sentences). The AI writes both languages; the editor switches with ID/EN.
+
+// short words that are common in one language and rare in the other
+const EN_HINTS = new Set([
+  'the', 'a', 'an', 'of', 'and', 'to', 'is', 'are', 'was', 'were', 'with', 'for', 'this', 'that', 'these', 'those', 'his', 'her',
+  'their', 'its', 'it', 'in', 'on', 'at', 'from', 'by', 'just', 'like', 'who', 'whose', 'when', 'after', 'before', 'into', 'over',
+  'about', 'meet', 'has', 'have', 'had', 'be', 'been', 'will', 'can', 'you', 'your', 'we', 'our', 'they', 'he', 'she', 'what',
+  'why', 'how', 'not', 'but', 'or', 'than', 'out', 'all', 'look', 'looks', 'world', 'little', 'first', 'new', 'more', 'most',
+])
+const ID_HINTS = new Set([
+  'yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'dengan', 'untuk', 'pada', 'adalah', 'akan', 'tidak', 'nggak', 'gak', 'sudah',
+  'udah', 'karena', 'saat', 'hanya', 'bisa', 'juga', 'ada', 'oleh', 'para', 'sang', 'si', 'kini', 'langsung', 'biar', 'agar',
+  'supaya', 'seekor', 'sebuah', 'seorang', 'jadi', 'lagi', 'sedang', 'masih', 'belum', 'banyak', 'orang', 'tahun', 'kita', 'kamu',
+  'mereka', 'dia', 'saya', 'tapi', 'atau', 'kalau', 'jika', 'bikin', 'banget', 'ternyata', 'setelah', 'warga', 'sampai',
+])
+
+/** 'en' when the text reads as English, otherwise 'id'. */
+export function detectLang(text: string): CopyLang {
+  let en = 0
+  let id = 0
+  for (const w of tokenize(text)) {
+    if (EN_HINTS.has(w)) en++
+    else if (ID_HINTS.has(w)) id++
+  }
+  return en >= 2 && en > id * 1.5 ? 'en' : 'id'
+}
+
+const EN_SMALL = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'as', 'at', 'by', 'in', 'of', 'off', 'on', 'per', 'to', 'up', 'via', 'vs'])
+
+/** English title case: small words stay lower case inside the title; iPhone, NASA, McDonald keep their capitals. */
+export function titleCaseEn(s: string): string {
+  const words = s.trim().split(/\s+/).filter(Boolean)
+  return words
+    .map((w, i) => {
+      if (/\p{Lu}/u.test(w.slice(1))) return w
+      const bare = w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+      const opensPhrase = i === 0 || /[:!?.]$/.test(words[i - 1] ?? '')
+      if (!opensPhrase && i < words.length - 1 && EN_SMALL.has(bare)) return w.toLowerCase()
+      return w.replace(/\p{L}/u, c => c.toUpperCase())
+    })
+    .join(' ')
+}
+
+function headlinesEn(main: string): string[] {
+  const full = titleCaseEn(main.replace(/[.\s]+$/, ''))
+  const out = [full]
+  // a shorter one: the first clause, when it still says something
+  const clause = full.split(/(?<=[,;:])\s+|\s+[-–]\s+/)[0]?.replace(/[,;:]$/, '')
+  if (clause && clause !== full && clause.split(' ').length >= 5) out.push(clause)
+  return out.map(h => autoMark(h))
+}
+
+const EN_CTAS = ['What do you think about this?', 'Have you ever seen anything like this?', 'Would you like to see this in person?']
+
+function captionEn(main: string, extra: string, cat: CategoryPack, brand: Brand, rng: Rng): { caption: string; hashtags: string[] } {
+  const first = (t: string) => asSentence(capFirst(t))
+  const body = [first(main)]
+  if (extra) {
+    const ex = sentences(extra).slice(0, 2).join(' ')
+    if (ex && similarity(ex, main) < 0.6) body.push(first(ex))
+  }
+  const cta = pick(rng, EN_CTAS) + (brand.emoji ? ' 👇' : '')
+  return { caption: [body.join(' '), cta].join('\n\n'), hashtags: makeHashtags(`${main} ${extra}`, cat, brand) }
+}
+
 /** The text to paste on Facebook: caption, a blank line, hashtags. */
 export function fullCaption(p: { caption: string; hashtags: string[] }): string {
   const tags = p.hashtags.filter(Boolean).join(' ')
   return [p.caption.trim(), tags].filter(Boolean).join('\n\n')
+}
+
+/** The language the offline writer would write this source in (it keeps the source's language). */
+export function sourceLang(source: Pick<PostSource, 'ocr' | 'text'>): CopyLang {
+  const { main, extra } = chooseSourceText(source)
+  return detectLang(`${main} ${extra}`)
 }
 
 /** Everything for a post, offline. */
@@ -408,15 +481,21 @@ export function writeCopy(source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand
   const { main, extra } = chooseSourceText(source)
   const cat = detectCategory(`${main} ${extra}`)
   if (!main) {
-    return { headlines: [], caption: '', hashtags: makeHashtags('', cat, brand), category: cat.id, label: cat.label, mode: 'offline' }
+    return { headlines: [], caption: '', hashtags: makeHashtags('', cat, brand), category: cat.id, label: cat.label, mode: 'offline', lang: brand.copyLang }
+  }
+  if (detectLang(`${main} ${extra}`) === 'en') {
+    const { caption, hashtags } = captionEn(main, extra, cat, brand, mulberry32(seed + 1))
+    return { headlines: headlinesEn(main), caption, hashtags, category: cat.id, label: 'INFO', mode: 'offline', lang: 'en' }
   }
   const headlines = headlineVariants(main, seed, cat)
   const { caption, hashtags } = buildCaption(main, extra, cat, brand, mulberry32(seed + 1))
-  return { headlines, caption, hashtags, category: cat.id, label: labelFor(main, cat), mode: 'offline' }
+  return { headlines, caption, hashtags, category: cat.id, label: labelFor(main, cat), mode: 'offline', lang: 'id' }
 }
 
 /** A fresh caption only (button "Caption baru"). */
 export function rewriteCaption(source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, seed: number): { caption: string; hashtags: string[] } {
   const { main, extra } = chooseSourceText(source)
-  return buildCaption(main || ' ', extra, detectCategory(`${main} ${extra}`), brand, mulberry32(seed))
+  const cat = detectCategory(`${main} ${extra}`)
+  if (detectLang(`${main} ${extra}`) === 'en') return captionEn(main || ' ', extra, cat, brand, mulberry32(seed))
+  return buildCaption(main || ' ', extra, cat, brand, mulberry32(seed))
 }

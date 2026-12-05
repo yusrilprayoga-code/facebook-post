@@ -60,11 +60,34 @@ export interface PostDoc {
   category: string
   label: string // small tag some templates show (UNIK, INFO, ...)
   copyMode: 'offline' | 'ai'
+  lang?: CopyLang // language of headline, options, caption, hashtags and label (missing = 'id')
+  alt?: CopyAlt | null // the same copy in the other language, for the ID/EN switch
   text: TextStyle
   credit: string // '' = no credit line
   status: PostStatus
   exportedFile?: string
   notes: string[] // what the pipeline did or could not do
+}
+
+export type CopyLang = 'id' | 'en'
+
+/** Headline options, caption, hashtags and label in one language. */
+export interface LangCopy {
+  lang: CopyLang
+  headlines: string[]
+  caption: string
+  hashtags: string[]
+  label: string
+}
+
+/** A post's copy in its other language, kept so the editor can switch back and forth without losing edits. */
+export interface CopyAlt {
+  lang: CopyLang
+  headline: string
+  headlineOptions: string[]
+  caption: string
+  hashtags: string[]
+  label: string
 }
 
 export interface LogoSetting { mode: 'text' | 'image'; text: string; mediaId?: string }
@@ -77,6 +100,7 @@ export interface Brand {
   palette: string[] // accent colours the rotation may use
   hashtags: string[] // always added (#neotivee)
   emoji: boolean
+  copyLang: CopyLang // the language new posts start in (with AI the other one is written too)
   ctas: string[] // own call-to-action lines, mixed with the built-in ones
   credit: { enabled: boolean; prefix: string }
   templates: Record<string, TemplateSetting>
@@ -96,6 +120,8 @@ export interface CopyResult {
   category: string
   label: string
   mode: 'offline' | 'ai'
+  lang: CopyLang // the language of the fields above
+  other?: LangCopy // the same copy in the other language (the AI writes both)
 }
 
 /** RGBA pixels, as from getImageData. */

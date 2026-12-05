@@ -14,7 +14,19 @@ export interface PhotoLayer {
   shade?: number // 0..1 black over the picture
 }
 
-export interface FillLayer { kind: 'fill'; rect: Rect; color: string; radius?: number; alpha?: number }
+export interface Shadow { color: string; blur: number; y: number }
+
+export interface FillLayer {
+  kind: 'fill'
+  rect: Rect
+  color: string
+  radius?: number
+  alpha?: number
+  shadow?: Shadow // soft shadow under the box, for a card floating over the photo
+}
+
+/** A filled polygon: slanted panels and bands. */
+export interface ShapeLayer { kind: 'shape'; points: Array<[number, number]>; color: string; alpha?: number }
 
 export interface GradientLayer { kind: 'gradient'; rect: Rect; stops: Array<[number, string]> }
 
@@ -66,7 +78,7 @@ export interface VLabelLayer {
 
 export interface LogoLayer { kind: 'logo'; x: number; y: number; h: number; anchor: Anchor }
 
-export type Layer = PhotoLayer | FillLayer | GradientLayer | DotsLayer | LineLayer | TextLayer | LabelLayer | VLabelLayer | LogoLayer
+export type Layer = PhotoLayer | FillLayer | ShapeLayer | GradientLayer | DotsLayer | LineLayer | TextLayer | LabelLayer | VLabelLayer | LogoLayer
 
 /** Top-left corner of a w×h box whose `anchor` point sits at (x, y). */
 export function anchorBox(x: number, y: number, w: number, h: number, anchor: Anchor): { x: number; y: number } {

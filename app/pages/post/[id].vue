@@ -5,12 +5,13 @@
 import type { ExportResult } from '~~/shared/api'
 import { normalizeTag } from '~~/shared/brand'
 import { fullCaption } from '~~/shared/copy'
+import { LANGS, postLang } from '~~/shared/copy/lang'
 import { exportBaseName } from '~~/shared/files'
 import { FONT_FAMILIES, WEIGHT_NAMES, fontWeights, nearestWeight } from '~~/shared/fonts'
 import type { RenderAssets } from '~~/shared/render/draw'
 import { fitKnobs } from '~~/shared/rotation'
 import { TEMPLATES, getTemplate } from '~~/shared/templates'
-import type { Corner, PostDoc, PostStatus, Side, TextStyle, Tone, VariantKnobs } from '~~/shared/types'
+import type { CopyLang, Corner, PostDoc, PostStatus, Side, TextStyle, Tone, VariantKnobs } from '~~/shared/types'
 
 const route = useRoute()
 const toast = useToasts()
@@ -261,6 +262,35 @@ async function recopy(mode: 'offline' | 'ai', part: 'all' | 'headlines' | 'capti
   }
 }
 
+// ---------- language (ID / EN) ----------
+
+const langLabel = (l: CopyLang) => LANGS.find(x => x.id === l)?.label ?? l
+
+/** Ready when shown, or already written (it waits in `alt`); otherwise the AI has to write it. */
+function langTitle(l: CopyLang): string {
+  const p = post.value
+  if (!p) return ''
+  if (postLang(p) === l) return `Judul & caption sekarang: ${langLabel(l)}`
+  if (p.alt?.lang === l) return `Tampilkan versi ${langLabel(l)} (sudah ditulis, editanmu tetap ada)`
+  return aiReady.value ? `Tulis versi ${langLabel(l)} dengan ${studio.value?.ai.label}` : `Versi ${langLabel(l)} butuh AI: lihat Pengaturan`
+}
+
+async function setLang(l: CopyLang) {
+  const p = post.value
+  if (!p || busy.copy || postLang(p) === l) return
+  const ready = p.alt?.lang === l
+  await flushSave()
+  busy.copy = `lang-${l}`
+  try {
+    post.value = await $fetch<PostDoc>(`/api/posts/${p.id}/lang`, { method: 'POST', body: { lang: l } })
+    if (!ready) toast.ok(l === 'id' ? 'Judul & caption ditulis dalam bahasa Indonesia santai.' : 'Judul & caption ditulis dalam bahasa Inggris.')
+  } catch (err) {
+    toast.err(apiError(err))
+  } finally {
+    busy.copy = ''
+  }
+}
+
 const caption = computed({
   get: () => post.value?.caption ?? '',
   set: (v: string) => {
@@ -474,6 +504,22 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
     <aside class="insp">
       <div class="insp-scroll">
         <InspectorSection n="01" title="Judul di gambar">
+          <template #aside>
+            <div class="seg lang" role="group" aria-label="Bahasa judul dan caption">
+              <button
+                v-for="l in LANGS"
+                :key="l.id"
+                type="button"
+                :class="{ on: postLang(post) === l.id, wait: busy.copy === `lang-${l.id}` }"
+                :disabled="!!busy.copy || (postLang(post) !== l.id && post.alt?.lang !== l.id && !aiReady)"
+                :title="langTitle(l.id)"
+                :aria-pressed="postLang(post) === l.id"
+                @click="setLang(l.id)"
+              >
+                {{ l.short }}
+              </button>
+            </div>
+          </template>
           <ul v-if="post.headlineOptions.length" class="opts">
             <li v-for="(h, i) in post.headlineOptions" :key="i">
               <button class="opt" :class="{ on: h === post.headline }" @click="headline = h">
@@ -615,6 +661,9 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
         </InspectorSection>
 
         <InspectorSection n="05" title="Caption">
+          <template #aside>
+            <span class="mono lang-tag" title="Bahasa caption ikut pilihan ID/EN di bagian Judul">{{ postLang(post).toUpperCase() }}</span>
+          </template>
           <textarea v-model="caption" class="area caption-in" rows="7" />
           <label class="label" for="tags">Hashtag</label>
           <input id="tags" v-model="tagDraft" class="field mono" spellcheck="false" @blur="commitTags" @keydown.enter.prevent="commitTags">
@@ -903,6 +952,20 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 }
 .hint.small {
   font-size: 10.5px;
+}
+.seg.lang > button {
+  height: 22px;
+  padding: 0 8px;
+  font: 600 10.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+}
+.seg.lang > button.wait {
+  animation: blink 0.7s steps(2) infinite;
+}
+.lang-tag {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
 }
 .fonts {
   display: grid;

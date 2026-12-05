@@ -59,6 +59,11 @@ function drawLayer(ctx: Ctx2D, layer: Layer, doc: RenderDoc, brand: Brand, asset
     case 'fill':
       ctx.globalAlpha = layer.alpha ?? 1
       ctx.fillStyle = layer.color
+      if (layer.shadow) {
+        ctx.shadowColor = layer.shadow.color
+        ctx.shadowBlur = layer.shadow.blur
+        ctx.shadowOffsetY = layer.shadow.y
+      }
       if (layer.radius) {
         roundRectPath(ctx, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h, layer.radius)
         ctx.fill()
@@ -66,6 +71,18 @@ function drawLayer(ctx: Ctx2D, layer: Layer, doc: RenderDoc, brand: Brand, asset
         ctx.fillRect(layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h)
       }
       return
+    case 'shape': {
+      const [first, ...rest] = layer.points
+      if (!first) return
+      ctx.globalAlpha = layer.alpha ?? 1
+      ctx.fillStyle = layer.color
+      ctx.beginPath()
+      ctx.moveTo(first[0], first[1])
+      for (const [x, y] of rest) ctx.lineTo(x, y)
+      ctx.closePath()
+      ctx.fill()
+      return
+    }
     case 'gradient': {
       const g = ctx.createLinearGradient(0, layer.rect.y, 0, layer.rect.y + layer.rect.h)
       for (const [at, color] of layer.stops) g.addColorStop(at, color)

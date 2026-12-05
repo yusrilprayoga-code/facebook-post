@@ -5,7 +5,7 @@ Studio lokal untuk membuat post foto halaman Facebook **neotivee**:
 1. kirim postingan Facebook dengan bookmark **Kirim ke Studio**, tempel link (berita, foto publik), atau tempel/seret gambarnya;
 2. area foto dipotong otomatis (panel teks dari gambar sumber dibuang);
 3. foto masuk ke salah satu template neotivee, berganti otomatis supaya feed tidak seragam;
-4. judul, caption, dan hashtag langsung ditulis dengan kata-kata baru;
+4. judul, caption, dan hashtag langsung ditulis dengan kata-kata baru, dalam bahasa Indonesia santai dan (dengan AI) bahasa Inggris;
 5. ekspor PNG 1080×1350 + caption, tinggal upload.
 
 Dibuat dengan Nuxt 4.7 (Vue 3.5, Nitro). Gambar digambar oleh satu renderer Canvas yang sama di browser dan di server, jadi pratinjau = hasil akhir.
@@ -42,6 +42,7 @@ npm start          # http://localhost:3000 · port lain: isi PORT di .env
 2. **Rapikan di editor.**
    - Geser foto dengan drag, zoom dengan scroll.
    - Pilih salah satu judul atau tulis sendiri. Kata di antara bintang, misalnya `*288 Meter*`, diberi sorotan.
+   - Tombol **ID / EN** di bagian Judul memindah judul dan caption antara bahasa Indonesia dan Inggris.
    - Di panel kanan bisa ganti font, ketebalan, ukuran, huruf kapital, warna aksen, posisi logo, ukuran panel, label, dan kredit.
    - Semua perubahan tersimpan otomatis.
 3. **Ekspor** dengan Ctrl+Enter.
@@ -96,15 +97,25 @@ Catatan:
 
 ## Template & rotasi
 
-Tersedia 7 template 1080×1350 (4:5, ukuran yang tampil paling besar di feed):
+Tersedia 13 template 1080×1350 (4:5, ukuran yang tampil paling besar di feed):
 
-- Klasik Putih (gaya neotivee sekarang)
-- Malam
-- Sorot
-- Bingkai
-- Judul di Atas
-- Foto Kotak
-- Pita Label
+| Template | Ciri |
+|---|---|
+| Klasik Putih | gaya neotivee sekarang: foto di atas, panel putih, alamat halaman tegak di kiri |
+| Malam | panel hitam bertekstur halus, garis aksen |
+| Sorot | foto penuh, judul putih di atas gradasi gelap |
+| Bingkai | foto berbingkai di atas kertas, judul rata tengah |
+| Judul di Atas | panel judul di atas, foto di bawah |
+| Foto Kotak | foto persegi utuh, judul ringkas di bawah |
+| Pita Label | label kategori di batas foto, kata kunci bergaris bawah |
+| Kartu | foto penuh, judul di kartu membulat yang melayang di bawah |
+| Siaran | gaya berita TV: tab label, bilah judul, pita alamat halaman |
+| Miring | panel bertepi miring dengan garis aksen diagonal |
+| Stiker | foto penuh, tiap baris judul berlatar kotak |
+| Blok Tegas | kotak judul bergaris tebal dengan bayangan blok warna |
+| Blok Warna | panel penuh warna aksen, kata kunci diblok warna kebalikannya |
+
+Template yang tidak cocok bisa dimatikan di halaman **Template**.
 
 Aturan rotasi ada di `shared/rotation.ts`:
 
@@ -143,7 +154,17 @@ Bawaannya Montserrat **Black (900)**. "Montserrat" + Bold di Canva tampil lebih 
 
 - Model AI membaca gambar dan teks sumber, lalu menulis 5 judul dengan gaya berbeda + caption + hashtag.
 - Model diberi aturan untuk tidak menambah fakta yang tidak ada di sumber. Tetap baca ulang sebelum upload.
-- Kalau AI gagal (kunci salah, kuota habis), studio otomatis memakai penulis offline dan menulis alasannya di catatan post.
+- Kalau model pilihanmu sedang sibuk atau down (misalnya HTTP 503), studio mencoba sekali lagi dengan model bawaan layanan itu. Kalau pilihannya "Otomatis", studio memakai layanan berikutnya yang terhubung.
+- Kalau AI tetap gagal (kunci salah, kuota habis), studio memakai penulis offline dan menulis alasannya di catatan post.
+
+**Dua bahasa**
+
+- AI menulis judul dan caption dua kali dalam satu panggilan: bahasa Indonesia santai (tidak baku, seperti admin yang ngobrol dengan pengikutnya) dan bahasa Inggris yang natural.
+- Sumber berbahasa Inggris (atau bahasa lain) diterjemahkan maknanya, bukan kata per kata.
+- Di editor, tombol **ID / EN** di bagian Judul menukar judul, caption, hashtag, dan label sekaligus. Editanmu di kedua bahasa tetap tersimpan.
+- Post lama, atau yang ditulis tanpa AI, belum punya versi bahasa satunya. Menekan tombolnya akan meminta AI menuliskannya.
+- Bahasa yang tampil pertama untuk post baru dipilih di **Atur → Caption**.
+- Penulis offline tidak bisa menerjemahkan. Sumber berbahasa Inggris tetap ditulis dalam bahasa Inggris, tanpa kata pembuka bahasa Indonesia yang ditempel.
 
 Ada tiga layanan. Pilih di **Atur → Penulis AI**. Pilihan "Otomatis" memakai yang pertama terhubung: Claude, lalu Gemini, lalu NVIDIA.
 

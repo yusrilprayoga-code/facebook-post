@@ -1,6 +1,7 @@
 // Headline layout: *marked* words, forced line breaks, auto-fit size, balanced lines.
 import { fontString } from '../fonts'
 import type { Rect } from '../types'
+import { roundRectPath } from './ctx'
 import type { Ctx2D } from './ctx'
 
 export interface HighlightStyle {
@@ -24,6 +25,8 @@ export interface TextBoxStyle {
   balance: boolean
   tracking?: number // letter spacing, em
   shadow?: { color: string; blur: number; y: number }
+  /** a box behind each line, like strips of sticker tape (padding in em) */
+  lineBox?: { color: string; padX: number; padY: number; radius?: number }
 }
 
 interface Segment { text: string; hl: boolean }
@@ -228,12 +231,24 @@ export function drawTextLayout(ctx: Ctx2D, layout: TextLayout, rect: Rect, style
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
 
+  const startX = (w: number) => (style.align === 'left' ? rect.x : style.align === 'right' ? rect.x + rect.w - w : rect.x + (rect.w - w) / 2)
+
+  // all line boxes first, so a box never covers the line above it
+  if (style.lineBox) {
+    const b = style.lineBox
+    ctx.fillStyle = b.color
+    layout.lines.forEach((line, i) => {
+      if (!line.words.length) return
+      const base = y0 + i * lineH + asc
+      const padX = size * b.padX
+      roundRectPath(ctx, startX(line.w) - padX, base - size * (0.86 + b.padY), line.w + padX * 2, size * (1.1 + b.padY * 2), (b.radius ?? 0) * size)
+      ctx.fill()
+    })
+  }
+
   layout.lines.forEach((line, i) => {
     const base = y0 + i * lineH + asc
-    const x0
-      = style.align === 'left' ? rect.x
-        : style.align === 'right' ? rect.x + rect.w - line.w
-          : rect.x + (rect.w - line.w) / 2
+    const x0 = startX(line.w)
 
     // pass 1: marker blocks / underlines behind or under the highlighted runs
     if (hl && hl.mode !== 'color') {

@@ -3,13 +3,15 @@
 import { providerLabel } from '../../shared/ai'
 import { defaultTextStyle } from '../../shared/brand'
 import { writeCopy } from '../../shared/copy'
+import { applyCopy, langName } from '../../shared/copy/lang'
 import { detectPhotoRegion, scaleRect } from '../../shared/detect'
 import { estimateFocus } from '../../shared/focus'
 import { isLight } from '../../shared/color'
 import { newSeed } from '../../shared/random'
 import { planNext } from '../../shared/rotation'
-import type { CopyResult, PhotoState, PostDoc, PostSource } from '../../shared/types'
+import type { CopyLang, CopyResult, PhotoState, PostDoc, PostSource } from '../../shared/types'
 import type { Image } from '@napi-rs/canvas'
+import type { AiPlan, AiWrite } from './ai'
 
 export interface ImportInput {
   url?: string
@@ -55,20 +57,33 @@ export async function analysePicture(img: Image, mediaId: string, opts: { ocr: b
   return { photo: { mediaId, width: img.width, height: img.height, region, focus, zoom: 1 }, ocr, notes }
 }
 
+/** What the AI note says: who wrote it, and why the first choice did not when a fallback did. */
+function aiNote(w: AiWrite, first: AiPlan): string {
+  const by = `${providerLabel(w.plan.provider)} (${w.plan.model})`
+  const both = w.copy.other ? ', dalam bahasa Indonesia dan Inggris' : ''
+  if (!w.firstError) return `Judul dan caption ditulis oleh ${by}${both}.`
+  return `${providerLabel(first.provider)} (${first.model}) gagal: ${w.firstError}. Judul dan caption ditulis oleh cadangannya, ${by}${both}.`
+}
+
 async function writeCopyFor(source: PostSource, img: Image | null, seed: number): Promise<{ copy: CopyResult; notes: string[] }> {
   const brand = await readBrand()
   const notes: string[] = []
-  const plan = brand.ai === 'auto' ? planAi(brand, aiConfig()) : null
+  const cfg = aiConfig()
+  const plan = brand.ai === 'auto' ? planAi(brand, cfg) : null
   if (plan) {
     try {
-      const copy = await aiCopy(source, brand, img, plan)
-      notes.push(`Judul dan caption ditulis oleh ${providerLabel(plan.provider)} (${plan.model}).`)
-      return { copy, notes }
+      const w = await aiCopyWithFallback(source, brand, img, plan, cfg)
+      notes.push(aiNote(w, plan))
+      return { copy: w.copy, notes }
     } catch (err) {
       notes.push(`AI tidak dipakai (${providerLabel(plan.provider)}: ${aiErrorText(err)}); judul dibuat oleh penulis offline.`)
     }
   }
-  return { copy: writeCopy(source, brand, seed), notes }
+  const copy = writeCopy(source, brand, seed)
+  if (copy.lang !== brand.copyLang && copy.headlines.length) {
+    notes.push(`Sumbernya berbahasa ${langName(copy.lang)}. Penulis offline tidak menerjemahkan; klik ${brand.copyLang.toUpperCase()} di bagian Judul untuk versi bahasa ${langName(brand.copyLang)} (butuh AI).`)
+  }
+  return { copy, notes }
 }
 
 export async function importPost(input: ImportInput): Promise<PostDoc> {
@@ -125,7 +140,7 @@ export async function importPost(input: ImportInput): Promise<PostDoc> {
     const posts = await readPosts()
     const plan = planNext(posts.map(p => ({ templateId: p.templateId, knobs: p.knobs })), brand, seed)
     const now = new Date().toISOString()
-    const post: PostDoc = {
+    const blank: PostDoc = {
       id: newId(),
       createdAt: now,
       updatedAt: now,
@@ -134,10 +149,10 @@ export async function importPost(input: ImportInput): Promise<PostDoc> {
       templateId: plan.templateId,
       seed,
       knobs: plan.knobs,
-      headline: copy.headlines[0] ?? '',
-      headlineOptions: copy.headlines,
-      caption: copy.caption,
-      hashtags: copy.hashtags,
+      headline: '',
+      headlineOptions: [],
+      caption: '',
+      hashtags: [],
       category: copy.category,
       label: copy.label,
       copyMode: copy.mode,
@@ -146,6 +161,7 @@ export async function importPost(input: ImportInput): Promise<PostDoc> {
       status: 'draft',
       notes,
     }
+    const post = applyCopy(blank, copy)
     await writePosts([post, ...posts])
     return post
   })
@@ -166,17 +182,18 @@ export async function redetect(post: PostDoc, mode: 'auto' | 'full' | 'focus'): 
   return { ...post.photo, region, focus: estimateFocus(px, scaleRect(region, scale, px.width, px.height)), zoom: 1 }
 }
 
-/** New copy for an existing post (offline or AI). */
-export async function recopy(post: PostDoc, mode: 'offline' | 'ai', seed: number): Promise<{ copy: CopyResult; notes: string[] }> {
+/** New copy for an existing post (offline, or AI in `lang` with the other language aside). */
+export async function recopy(post: PostDoc, mode: 'offline' | 'ai', seed: number, lang: CopyLang = post.lang ?? 'id'): Promise<{ copy: CopyResult; notes: string[] }> {
   if (mode === 'offline') return { copy: writeCopy(post.source, await readBrand(), seed), notes: [] }
   const brand = await readBrand()
-  const plan = planAi(brand, aiConfig())
+  const cfg = aiConfig()
+  const plan = planAi(brand, cfg)
   if (!plan) throw createError({ statusCode: 400, message: aiSetupHint(brand.aiProvider) })
   const buf = post.photo ? await readMedia(post.photo.mediaId) : null
   const img = buf ? await decodeImage(buf) : null
   try {
-    const copy = await aiCopy(post.source, brand, img, plan)
-    return { copy, notes: [] }
+    const w = await aiCopyWithFallback(post.source, brand, img, plan, cfg, lang)
+    return { copy: w.copy, notes: [aiNote(w, plan)] }
   } catch (err) {
     throw createError({ statusCode: 502, message: `${providerLabel(plan.provider)} gagal: ${aiErrorText(err)}` })
   }
