@@ -1,0 +1,91 @@
+<script setup lang="ts">
+const { list, dismiss } = useToasts()
+</script>
+
+<template>
+  <div class="toasts" role="status" aria-live="polite">
+    <TransitionGroup name="toast">
+      <div v-for="t in list" :key="t.id" class="toast" :class="t.kind">
+        <UiIcon :name="t.kind === 'ok' ? 'check' : t.kind === 'err' ? 'alert' : 'text'" :size="16" class="ic" />
+        <p>{{ t.text }}</p>
+        <button v-if="t.action" class="btn sm" @click="t.action.run(); dismiss(t.id)">{{ t.action.label }}</button>
+        <button class="x" aria-label="Tutup" @click="dismiss(t.id)"><UiIcon name="x" :size="14" /></button>
+      </div>
+    </TransitionGroup>
+  </div>
+</template>
+
+<style scoped>
+.toasts {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, calc(100vw - 44px));
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  background: var(--paper);
+  color: var(--bg);
+  border-radius: 3px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  border-left: 5px solid var(--bg);
+}
+.toast.ok {
+  border-left-color: var(--hl);
+}
+.toast.err {
+  background: #2a0f0a;
+  color: #ffd9d0;
+  border-left-color: var(--red);
+}
+.toast.info {
+  border-left-color: #8d8778;
+}
+.toast p {
+  margin: 0;
+  flex: 1;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 520;
+}
+.ic {
+  margin-top: 1px;
+  flex: none;
+}
+.toast .btn {
+  color: inherit;
+  border-color: currentColor;
+  flex: none;
+}
+.x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+  padding: 2px;
+  flex: none;
+}
+.x:hover {
+  opacity: 1;
+}
+.toast-enter-active,
+.toast-leave-active {
+  transition: all 0.25s var(--ease);
+}
+.toast-enter-from {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(30px);
+}
+</style>

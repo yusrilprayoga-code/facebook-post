@@ -1,0 +1,30 @@
+# Nuxt
+.output
+.data
+.nuxt
+.nitro
+.cache
+dist
+node_modules
+logs
+*.log
+
+# studio data (photos, posts, finished files)
+data/
+output/
+test-output/
+
+# another page's post, used as a local test sample only: not published
+tests/fixtures/contoh-sumber-kucing.png
+
+# local tool state
+.claude-flow/
+.vitest/
+
+# local env
+.env
+.env.*
+!.env.example
+
+.DS_Store
+.idea
