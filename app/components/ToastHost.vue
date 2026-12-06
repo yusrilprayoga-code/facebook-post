@@ -18,10 +18,11 @@ const shortText = (s: string) => (/[.!?]\s/.test(s.trim()) ? s : s.replace(/\.\s
 </template>
 
 <style scoped>
+/* a page can move the messages off its own buttons with --toast-right / --toast-bottom (the post editor does) */
 .toasts {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: var(--toast-right, 24px);
+  bottom: var(--toast-bottom, 24px);
   z-index: 90;
   display: flex;
   flex-direction: column;

@@ -9,6 +9,8 @@ import { LANGS, langName, postLang } from '~~/shared/copy/lang'
 import { exportBaseName } from '~~/shared/files'
 import { FONT_FAMILIES, WEIGHT_NAMES, fontWeights, nearestWeight } from '~~/shared/fonts'
 import { designImages } from '~~/shared/render/draw'
+import { EXPORT_SIZES, exportDims, exportFiles, exportSuffix, exportWidth } from '~~/shared/render/export'
+import type { ExportSize } from '~~/shared/render/export'
 import type { RenderAssets } from '~~/shared/render/draw'
 import { fitKnobs } from '~~/shared/rotation'
 import { TEMPLATES, getTemplate } from '~~/shared/templates'
@@ -16,7 +18,7 @@ import type { CopyLang, Corner, PostDoc, PostStatus, Side, TextStyle, Tone, Vari
 
 const route = useRoute()
 const toast = useToasts()
-const { brand, load: loadBrand } = useBrand()
+const { brand, load: loadBrand, save: saveBrand } = useBrand()
 const { refresh: refreshStatus, aiReady, status: studio } = useStudioStatus()
 
 const post = ref<PostDoc | null>(null)
@@ -422,20 +424,33 @@ function setStatus(s: PostStatus) {
 
 const fileBase = computed(() => (post.value && brand.value ? exportBaseName(brand.value.pageName, post.value.headline, post.value.id) : 'post'))
 
+// the sizes an export makes (HD, 4K or both), kept in the brand settings
+const exportSize = computed<ExportSize>(() => brand.value?.exportSize ?? 'both')
+async function setExportSize(size: ExportSize) {
+  if (!brand.value || brand.value.exportSize === size) return
+  await saveBrand({ ...brand.value, exportSize: size }).catch(err => toast.err(apiError(err)))
+}
+const exportNote = computed(() => {
+  const t = post.value ? getTemplate(post.value.templateId).size : { w: 1080, h: 1350 }
+  return exportFiles(exportSize.value).map(f => `${f === '4k' ? '4K' : 'HD'} ${exportDims(f, t)}`).join(' + ')
+})
+
 async function exportPost() {
   if (!post.value || !brand.value || busy.export || !ready.value) return
   busy.export = true
   try {
     await flushSave()
-    const blob = await renderPostBlob(post.value, brand.value, assets.value)
-    const res = await $fetch<ExportResult>(`/api/posts/${post.value.id}/export`, { method: 'POST', body: { png: await blobToDataUrl(blob) } })
-    post.value.status = res.post.status
-    post.value.exportedFile = res.post.exportedFile
-    downloadBlob(blob, `${fileBase.value}.png`)
-    const copied = await copyText(res.caption)
-    toast.ok(copied ? 'Beres: PNG terunduh & tersimpan di output/, caption sudah tersalin. Tinggal upload.' : 'PNG terunduh & tersimpan di output/.', {
+    const files = await exportPostFiles<ExportResult>(post.value, brand.value, assets.value, exportSize.value)
+    const last = files[files.length - 1]
+    if (!last) return
+    post.value.status = last.res.post.status
+    post.value.exportedFile = last.res.post.exportedFile
+    for (const f of files) downloadBlob(f.blob, `${fileBase.value}${exportSuffix(f.file)}.png`)
+    const copied = await copyText(last.res.caption)
+    const what = files.map(f => (f.file === '4k' ? '4K' : 'HD')).join(' + ')
+    toast.ok(copied ? `Beres: PNG ${what} terunduh & tersimpan di output/, caption sudah tersalin. Tinggal upload.` : `PNG ${what} terunduh & tersimpan di output/.`, {
       label: 'Buka folder',
-      run: () => openOutput(res.relative),
+      run: () => openOutput(last.res.relative),
     })
     refreshStatus()
   } catch (err) {
@@ -455,7 +470,9 @@ async function copyPicture() {
   if (!post.value || !brand.value || busy.image) return
   busy.image = true
   try {
-    const ok = await copyImage(renderPostBlob(post.value, brand.value, assets.value))
+    // the sharpest size the export makes
+    const file = exportFiles(exportSize.value).includes('4k') ? '4k' : 'hd'
+    const ok = await copyImage(renderPostBlob(post.value, brand.value, assets.value, exportWidth(file, getTemplate(post.value.templateId).size)))
     if (ok) toast.ok('Gambar tersalin. Tempel (Ctrl+V) di kotak postingan Facebook.')
     else toast.err('Browser ini tidak bisa menyalin gambar; pakai Ekspor.')
   } finally {
@@ -870,7 +887,10 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
         <div class="seg status-seg" role="radiogroup" aria-label="Status">
           <button v-for="s in STATUSES" :key="s" :class="{ on: post.status === s }" role="radio" :aria-checked="post.status === s" @click="setStatus(s)">{{ STATUS_LABEL[s] }}</button>
         </div>
-        <button class="btn primary lg block" :disabled="busy.export || !ready" @click="exportPost">
+        <div class="seg size-seg" role="radiogroup" aria-label="Ukuran ekspor">
+          <button v-for="s in EXPORT_SIZES" :key="s.id" v-tip="s.hint" type="button" role="radio" :aria-checked="exportSize === s.id" :class="{ on: exportSize === s.id }" @click="setExportSize(s.id)">{{ s.label }}</button>
+        </div>
+        <button v-tip="exportNote" class="btn primary lg block" :disabled="busy.export || !ready" @click="exportPost">
           <UiIcon :name="busy.export ? 'refresh' : 'download'" :size="18" :class="{ spin: busy.export }" />
           Ekspor PNG + salin caption
           <kbd class="kbd-dark">Ctrl ↵</kbd>
@@ -905,6 +925,12 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 420px;
+}
+/* the messages sit at the board's lower right, above its zoom bar: in the window's corner they would cover the
+   export buttons at the foot of the inspector right after an export */
+:global(.shell:has(.ed .insp)) {
+  --toast-right: 444px;
+  --toast-bottom: 200px;
 }
 .col {
   display: grid;
@@ -1285,6 +1311,13 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   flex: 1;
   font-size: 12px;
 }
+.size-seg {
+  display: flex;
+}
+.size-seg > button {
+  flex: 1;
+  font-size: 12px;
+}
 .kbd-dark {
   margin-left: 4px;
   background: rgba(0, 0, 0, 0.1);
@@ -1330,6 +1363,9 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 @media (max-width: 1100px) {
   .ed {
     grid-template-columns: minmax(0, 1fr) 360px;
+  }
+  :global(.shell:has(.ed .insp)) {
+    --toast-right: 384px;
   }
   .strip-actions kbd {
     display: none;

@@ -3,6 +3,8 @@ import { FONT_FAMILIES } from '~~/shared/fonts'
 import type { Ctx2D } from '~~/shared/render/ctx'
 import { designImages, renderPost } from '~~/shared/render/draw'
 import type { RenderAssets, RenderDoc } from '~~/shared/render/draw'
+import { exportFiles, exportWidth } from '~~/shared/render/export'
+import type { ExportFile, ExportSize } from '~~/shared/render/export'
 import { getTemplate } from '~~/shared/templates'
 import type { Brand } from '~~/shared/types'
 
@@ -68,16 +70,52 @@ export function paintPost(canvas: HTMLCanvasElement, doc: RenderDoc, brand: Bran
   renderPost(ctx as unknown as Ctx2D, doc, brand, assets)
 }
 
-/** The full-size PNG of a post (1080 px wide). */
-export async function renderPostBlob(doc: RenderDoc, brand: Brand, assets?: RenderAssets): Promise<Blob> {
+/**
+ * The PNG of a post, `width` pixels wide (the post's own 1080 by default; 3072 for 4K). Everything is drawn at that
+ * size: the letters and shapes are sharp, and the photo is taken from its original, so a big original shows its
+ * detail instead of a stretched copy.
+ */
+export async function renderPostBlob(doc: RenderDoc, brand: Brand, assets?: RenderAssets, width?: number): Promise<Blob> {
   await ensureTemplateFonts()
   const a = assets ?? (await assetsFor(doc, brand))
   const t = getTemplate(doc.templateId)
+  const w = Math.round(width ?? t.size.w)
+  const s = w / t.size.w
   const c = document.createElement('canvas')
-  c.width = t.size.w
-  c.height = t.size.h
+  c.width = w
+  c.height = Math.round(t.size.h * s)
   const ctx = c.getContext('2d')
   if (!ctx) throw new Error('Canvas tidak tersedia di browser ini.')
+  ctx.scale(s, s)
   renderPost(ctx as unknown as Ctx2D, doc, brand, a)
-  return new Promise((resolve, reject) => c.toBlob(b => (b ? resolve(b) : reject(new Error('Gagal membuat PNG.'))), 'image/png'))
+  const blob = await new Promise<Blob>((resolve, reject) => c.toBlob(b => (b ? resolve(b) : reject(new Error('Gagal membuat PNG.'))), 'image/png'))
+  // the big canvas's memory goes right away (a 4K post is about 47 MB of pixels)
+  c.width = 0
+  c.height = 0
+  return blob
+}
+
+/** One file of an export: the PNG, its size, and what the server said. */
+export interface ExportedFile<R> {
+  file: ExportFile
+  blob: Blob
+  res: R
+}
+
+/**
+ * Export a post in the brand's sizes (HD, 4K or both): each PNG drawn here at its size and sent to the server as is
+ * (no base64), which saves it in output/ with the caption. 4K first, so the HD file ends up as the post's file. The
+ * export replaces the post's earlier one: a size it does not make is taken out of output/ (it would be out of date).
+ */
+export async function exportPostFiles<R>(doc: RenderDoc & { id: string }, brand: Brand, assets?: RenderAssets, size: ExportSize = brand.exportSize): Promise<Array<ExportedFile<R>>> {
+  const t = getTemplate(doc.templateId)
+  const a = assets ?? (await assetsFor(doc, brand))
+  const files = exportFiles(size)
+  const out: Array<ExportedFile<R>> = []
+  for (const file of files) {
+    const blob = await renderPostBlob(doc, brand, a, exportWidth(file, t.size))
+    const res = await $fetch<R>(`/api/posts/${doc.id}/export`, { method: 'POST', query: { size: file, sizes: files.join(',') }, body: blob, headers: { 'content-type': 'image/png' } })
+    out.push({ file, blob, res })
+  }
+  return out
 }

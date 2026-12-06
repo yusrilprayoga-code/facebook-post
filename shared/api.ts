@@ -65,6 +65,8 @@ export interface ExportResult {
   relative: string
   renderedBy: 'editor' | 'server'
   caption: string
+  size: 'hd' | '4k'
+  bytes: number
 }
 
 export interface RotationInfo {

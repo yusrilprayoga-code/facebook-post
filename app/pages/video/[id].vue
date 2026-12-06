@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// One post (or sky event) as two TikTok videos: the fact video (paper collage, never with the yellow cart) and the
-// cart video (the creator's own footage of the real product, filmed from a script, with fact cards on top).
+// One post (or sky event) as three kinds of TikTok video: the fact video (paper collage, never with the yellow cart),
+// the cart video (the creator's own footage of the real product, filmed from a script, with fact cards on top), and
+// the animated video (made by the secret-animation pipeline through the production queue, never with the cart).
 import '~/assets/css/video-editor.css'
 
 const route = useRoute()
@@ -12,13 +13,14 @@ const { state, doc, saving } = editor
 const { load } = useBrand()
 const failed = ref('')
 
-type Tab = 'fakta' | 'keranjang'
+type Tab = 'fakta' | 'keranjang' | 'animasi'
 const tab = computed<Tab>({
-  get: () => (route.query.tab === 'keranjang' ? 'keranjang' : 'fakta'),
+  get: () => (route.query.tab === 'keranjang' || route.query.tab === 'animasi' ? route.query.tab : 'fakta'),
   set: (v) => {
-    router.replace({ query: { ...route.query, tab: v === 'keranjang' ? 'keranjang' : undefined } })
+    router.replace({ query: { ...route.query, tab: v === 'fakta' ? undefined : v } })
   },
 })
+const { list: anims, refresh: refreshAnims } = useAnimations(id)
 
 onMounted(async () => {
   try {
@@ -27,6 +29,8 @@ onMounted(async () => {
   } catch (err) {
     failed.value = apiError(err)
   }
+  // only for the count on its tab: the tab reads them itself
+  refreshAnims().catch(() => undefined)
 })
 
 onBeforeUnmount(() => editor.dispose())
@@ -58,6 +62,10 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
               <b><UiIcon name="cart" :size="15" /> Video keranjang</b>
               <small>rekaman sendiri · {{ doc.cart.clips.length }} rekaman · {{ doc.cart.renders.length }} video</small>
             </button>
+            <button role="tab" :aria-selected="tab === 'animasi'" :class="{ on: tab === 'animasi' }" @click="tab = 'animasi'">
+              <b><UiIcon name="layers" :size="15" /> Video animasi</b>
+              <small>secret-animation · tanpa keranjang · {{ anims?.items.length ?? 0 }} video</small>
+            </button>
           </div>
           <span class="save mono" :class="{ on: saving }">{{ saving ? 'menyimpan…' : state.saved ? 'tersimpan' : 'draf baru' }}</span>
         </div>
@@ -85,7 +93,8 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
       </header>
 
       <VideoFaktaTab v-if="tab === 'fakta'" />
-      <VideoKeranjangTab v-else />
+      <VideoKeranjangTab v-else-if="tab === 'keranjang'" />
+      <VideoAnimasiTab v-else />
     </template>
   </div>
 </template>

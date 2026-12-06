@@ -946,6 +946,9 @@
 }
 .vid-ed .who .slug {
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vid-ed .title {
   margin: 3px 0 0;
@@ -959,7 +962,7 @@
 .vid-ed .tabs {
   flex: none;
   margin: 0;
-  grid-template-columns: auto auto;
+  grid-template-columns: repeat(3, auto);
   max-width: none;
 }
 .vid-ed .tabs button {
@@ -1227,6 +1230,13 @@
 @media (max-width: 1320px) {
   .cut-top {
     grid-template-columns: 248px minmax(0, 1fr) 340px;
+  }
+}
+
+/* three kinds of video in the head: on a laptop the tabs keep their names only, so the title keeps its room */
+@media (max-width: 1600px) {
+  .vid-ed .tabs button small {
+    display: none;
   }
 }
 

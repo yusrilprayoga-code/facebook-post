@@ -1,5 +1,6 @@
 // Shapes shared by the editor (browser), the server (import, storage) and the tests.
 import type { DesignDoc } from './render/design'
+import type { ExportSize } from './render/export'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -105,6 +106,7 @@ export interface Brand {
   emoji: boolean
   copyLang: CopyLang // the language new posts start in (with AI the other one is written too)
   autoTranslate: boolean // a description in another language is translated on import (needs AI)
+  exportSize: ExportSize // the files an export makes: HD (1080×1350), 4K (3072×3840) or both
   ctas: string[] // own call-to-action lines, mixed with the built-in ones
   credit: { enabled: boolean; prefix: string }
   templates: Record<string, TemplateSetting>

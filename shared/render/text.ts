@@ -1,7 +1,7 @@
 // Headline layout: *marked* words, forced line breaks, auto-fit size, balanced lines.
 import { fontString } from '../fonts'
 import type { Rect } from '../types'
-import { roundRectPath } from './ctx'
+import { roundRectPath, setShadow } from './ctx'
 import type { Ctx2D } from './ctx'
 
 export interface HighlightStyle {
@@ -286,11 +286,7 @@ export function drawTextLayout(ctx: Ctx2D, layout: TextLayout, rect: Rect, style
     }
 
     // pass 2: the words
-    if (style.shadow) {
-      ctx.shadowColor = style.shadow.color
-      ctx.shadowBlur = style.shadow.blur
-      ctx.shadowOffsetY = style.shadow.y
-    }
+    if (style.shadow) setShadow(ctx, style.shadow.color, style.shadow.blur, style.shadow.y)
     let x = x0
     for (const w of line.words) {
       for (const s of w.segs) {

@@ -6,7 +6,7 @@ Studio lokal untuk membuat post foto halaman Facebook **neotivee**:
 2. area foto dipotong otomatis (panel teks dari gambar sumber dibuang);
 3. foto masuk ke salah satu template neotivee, berganti otomatis supaya feed tidak seragam;
 4. judul, caption, dan hashtag langsung ditulis dengan kata-kata baru, dalam bahasa Indonesia santai dan (dengan AI) bahasa Inggris;
-5. ekspor PNG 1080×1350 + caption, tinggal upload.
+5. ekspor PNG HD 1080×1350 dan/atau 4K 3072×3840 + caption, tinggal upload.
 
 Dibuat dengan Nuxt 4.7 (Vue 3.5, Nitro). Gambar digambar oleh satu renderer Canvas yang sama di browser dan di server, jadi pratinjau = hasil akhir.
 
@@ -50,8 +50,11 @@ npm start          # http://localhost:3000 · port lain: isi PORT di .env
    - Butuh lebih bebas? Tombol **Edit** di atas kanvas membuka edit bebas seperti di Canva (lihat bagian di bawah).
    - Semua perubahan tersimpan otomatis.
 3. **Ekspor** dengan Ctrl+Enter.
-   - PNG terunduh dan tersimpan di `output/<tanggal>/`, bersama file `.txt` berisi caption + hashtag.
-   - Caption sekaligus tersalin ke clipboard.
+   - Pilih ukurannya di atas tombol Ekspor: **HD** (1080×1350, ukuran feed Facebook), **4K** (3072×3840), atau **HD + 4K** (bawaan, dua file sekaligus). Pilihan ini diingat, dan juga bisa diatur di Atur → Ukuran ekspor.
+   - File 4K digambar ulang di ukurannya sendiri, bukan HD yang diperbesar: huruf dan bentuk tetap tajam, dan foto diambil dari file aslinya. Detail foto tidak bisa melebihi foto sumbernya. Namanya `…-4k.png`, sekitar 5–30 MB.
+   - PNG terunduh dan tersimpan di `output/<tanggal>/`, bersama file `.txt` berisi caption + hashtag. Ekspor ulang menggantikan ekspor sebelumnya, jadi tidak ada file 4K lama di samping HD yang baru.
+   - Kalau Chrome bertanya "unduh beberapa file?", pilih **Izinkan**. Cukup sekali, karena HD + 4K mengunduh dua file.
+   - Caption sekaligus tersalin ke clipboard. **Salin gambar** menyalin ukuran paling tajam yang dipilih.
    - Upload ke Facebook, lalu tandai **Diunggah**.
 
 ### Pintasan
@@ -117,8 +120,8 @@ Sidebar di kiri bisa dibuka (ikon dan nama) atau ditutup (ikon saja, namanya mun
 
 - **Studio**: tempel link, antrean draft, pratinjau template berikutnya.
 - **Kirim** (`/kirim`): tempat bookmark Kirim ke Studio mendarat, sekaligus cara memasangnya.
-- **Batch**: banyak link/gambar sekaligus. Unduh semuanya sebagai ZIP (PNG + `.txt` per post), atau simpan semua ke `output/`.
-- **Video**: dari satu post, video fakta (kolase kertas, tanpa keranjang) dan video keranjang (rekaman sendiri + kartu fakta), plus momen fenomena alam siap pakai (lihat bagian Video TikTok).
+- **Batch**: banyak link/gambar sekaligus. Unduh semuanya sebagai ZIP (PNG + `.txt` per post), atau simpan semua ke `output/`. Keduanya memakai ukuran ekspor dari Atur (HD, 4K, atau keduanya).
+- **Video**: dari satu post, video fakta (kolase kertas, tanpa keranjang), video keranjang (rekaman sendiri + kartu fakta), dan video animasi (dibuat secret-animation lewat antrean Ruang Produksi), plus momen fenomena alam siap pakai (lihat bagian Video TikTok).
 - **Afiliasi**: video keranjang untuk seminggu sekaligus: etalase produkmu, rencana mingguan, sesi rekam dengan upload sekaligus, antrian render, paket posting, dan hasilnya (lihat bagian Afiliasi).
 - **Riwayat**: semua post dengan statusnya (Draft, Siap, Diekspor, Diunggah). Ada pencarian, filter, dan tombol buka folder hasil.
 - **Template**: lihat semua template, matikan yang tidak mau dipakai, atur seberapa sering muncul (1–5).
@@ -222,14 +225,14 @@ Setelah itu nyalakan **AI** di halaman Atur. Model lain bisa dipilih di sana per
 
 ## Video TikTok (afiliasi)
 
-Menu **Video** membuat dua video dari satu post. Alasannya aturan TikTok Shop Indonesia: *"Kami melarang konten yang bersumber dari pengguna lain, platform lain, atau materi berhak cipta, serta konten yang tidak direkam secara langsung"*. Konten yang isinya sebagian besar gambar diam atau adegan statis tanpa interaksi suara juga dihitung berkualitas rendah.
+Menu **Video** membuat tiga jenis video dari satu post. Alasannya aturan TikTok Shop Indonesia: *"Kami melarang konten yang bersumber dari pengguna lain, platform lain, atau materi berhak cipta, serta konten yang tidak direkam secara langsung"*. Konten yang isinya sebagian besar gambar diam atau adegan statis tanpa interaksi suara juga dihitung berkualitas rendah.
 
-| | Video fakta | Video keranjang |
-|---|---|---|
-| Isi | kolase kertas dari post: judul, fakta, pertanyaan | rekamanmu sendiri dengan produk asli + kartu fakta dari studio |
-| Keranjang kuning | **tidak boleh** (animasi, foto dari halaman lain) | boleh |
-| Gunanya | jangkauan dan pengikut | penjualan afiliasi |
-| Dibuat oleh | studio, penuh | kamu merekam, studio menulis naskah dan menyusun videonya |
+| | Video fakta | Video keranjang | Video animasi |
+|---|---|---|---|
+| Isi | kolase kertas dari post: judul, fakta, pertanyaan | rekamanmu sendiri dengan produk asli + kartu fakta dari studio | animasi 3D buatan sendiri dari fakta post |
+| Keranjang kuning | **tidak boleh** (animasi, foto dari halaman lain) | boleh | **tidak boleh** (animasi) |
+| Gunanya | jangkauan dan pengikut | penjualan afiliasi | jangkauan dan pengikut |
+| Dibuat oleh | studio, penuh | kamu merekam, studio menulis naskah dan menyusun videonya | Claude Code dengan secret-animation, lewat antrean Ruang Produksi |
 
 Editor video ditata seperti editor video di komputer dan memenuhi jendela: panel media di kiri, pratinjau 9:16 di tengah, properti dan rencana di kanan, lalu alat dan timeline selebar layar di bawah. Garis di atas timeline bisa ditarik naik-turun: timeline makin tinggi, frame dan gambar kecil di dalamnya ikut membesar (pratinjau mengecil, dan sebaliknya). Panah atas/bawah saat garisnya dipilih juga menggesernya, klik dua kali mengembalikan tinggi awal, dan tingginya diingat per tab.
 
@@ -285,6 +288,36 @@ Editor video ditata seperti editor video di komputer dan memenuhi jendela: panel
 - Gambar langit malamnya digambar studio sendiri, jadi tidak memakai foto siapa pun.
 - Sumber faktanya ada di halaman momen.
 - Momen hilang dari menu setelah tanggalnya lewat.
+
+**Video animasi** (tab ketiga, lewat secret-animation)
+
+Animasi buatan sendiri dari fakta post. Videonya dibuat oleh secret-animation (mesin animasi di WSL) lewat antrean yang sama dengan tombol Produksi di Ruang Produksi (`E:\facebook-project\transform-ui`).
+
+1. Cek **Isi yang diceritakan**. Isinya diambil dari judul dan adegan video fakta (atau dari caption), satu fakta per baris. Hanya yang tertulis di sini yang boleh masuk video, jadi cek angka dan namanya. **Ambil dari post** mengisinya ulang.
+2. Pilih gayanya:
+   - **gaya**: Motion graphics 3D seperti E01, atau Diorama 3D;
+   - **rasio**: 9:16, 1:1, atau 4:5;
+   - **durasi**: 20–60 detik;
+   - **suara**: VO + tanpa VO, dengan VO, atau tanpa VO;
+   - **bahasa narasi** dan **warna** (palet halaman atau bebas);
+   - **subtitle di gambar**: file SRT selalu ikut, jadi teksnya tetap bisa diunggah sebagai CC.
+
+   Brief dan pilihan ini diingat browser per post.
+3. **Kirim ke produksi** menulis `hasil-render\_antrian\E02.json` (seri video penjelas: E02, E03, …). Isinya prompt lengkap: brief, pilihan, sumber, foto post sebagai referensi, aturan halaman fakta, dan perintah `status.py` untuk mencatat progres.
+4. **Claude Code di VS Code** yang memantau antrean mengambilnya dan membuat videonya. Belum ada yang memantau? Minta ke Claude Code: "pantau antrean produksi". Bisa juga **Salin prompt**, lalu tempel di chat Claude Code.
+5. Tab ini mengikuti langkahnya: Naskah, Suara, Cek, Sampul, Render, Catatan, Salin. Setelah selesai, tab ini memutar hasilnya dari `hasil-render\E02\`, lengkap dengan sampul, caption siap salin, SRT, dan tombol unduh. Kalau Ruang Produksi sedang jalan, ada tautan ke halaman videonya di sana.
+
+Permintaan yang belum diambil bisa **dibatalkan**. Permintaan yang dibatalkan dari Ruang Produksi tampil "Tidak ada di antrean" dan bisa dihapus dari daftar.
+
+Studio hanya menulis permintaan di `_antrian`. Folder `hasil-render\E0x\` ditulis pipeline.
+
+Aturan di promptnya:
+
+- fakta hanya dari brief dan sumbernya;
+- gambar buatan sendiri, foto post hanya referensi;
+- tanpa keranjang kuning;
+- hook di 2 detik pertama;
+- penutup berupa pertanyaan, lalu nama akun.
 
 **Aturan TikTok yang perlu diingat.** Aturannya sering berubah, jadi cek lagi di aplikasi.
 
@@ -342,14 +375,17 @@ Data menu ini ada di `data/affiliate.json`. Videonya sendiri tersimpan di rencan
 | `data/posts.json`, `data/brand.json` | semua post dan pengaturan |
 | `data/media/` | foto sumber yang diimpor |
 | `data/tessdata/` | data bahasa OCR (jangan dihapus, nanti diunduh ulang) |
-| `output/YYYY-MM-DD/` | hasil ekspor: `neotivee-<judul>-<id>.png` + `.txt` |
+| `output/YYYY-MM-DD/` | hasil ekspor: `neotivee-<judul>-<id>.png` (HD), `…-4k.png` (4K) + `.txt` |
 | `data/video/` | rencana video TikTok per post atau momen (`<id>.json`) |
 | `data/clips/<id>/` | rekaman sendiri untuk video keranjang, musiknya, dan buatan editor: salinan ringan untuk pemutar (`.proxy.mp4`) serta deretan gambar kecil untuk timeline (`.strip-54x96.jpg`) |
 | `data/affiliate.json` | menu Afiliasi: etalase produk, rencana mingguan, hasil tiap video, view harian akun, dan pembanding video biasa |
 | `output/tiktok/YYYY-MM-DD/` | video TikTok: `<judul>-<jam>.mp4` (fakta) dan `<judul>-keranjang-<jam>.mp4`, masing-masing dengan `.txt` |
+| `data/animasi.json` | video animasi tiap post: ID (E02, E03, …), pilihan, dan prompt yang dikirim |
+| `..\hasil-render\_antrian\E0x.json` | permintaan produksi ke secret-animation, dibaca Claude Code dan Ruang Produksi |
+| `..\hasil-render\E0x\` | hasil video animasi (ditulis pipeline, dibaca studio) |
 | `test-output/` | contoh render dari `npm run contoh` |
 
-`data/` dan `output/` bisa dipindah dengan `NUXT_DATA_DIR` dan `NUXT_OUTPUT_DIR` (lihat `.env.example`).
+`data/` dan `output/` bisa dipindah dengan `NUXT_DATA_DIR` dan `NUXT_OUTPUT_DIR`. Folder hasil-render diatur dengan `NUXT_HASIL_DIR`, dan alamat Ruang Produksi dengan `NUXT_PRODUKSI_URL` (bawaan `http://localhost:3001`, karena port 3000 dipakai studio). Lihat `.env.example`.
 
 ## Pengecekan
 

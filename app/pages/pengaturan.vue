@@ -6,6 +6,7 @@ import { normalizeTag } from '~~/shared/brand'
 import { LANGS } from '~~/shared/copy/lang'
 import { FONT_FAMILIES } from '~~/shared/fonts'
 import type { RenderDoc } from '~~/shared/render/draw'
+import { EXPORT_SIZES } from '~~/shared/render/export'
 import type { AiProvider, Brand, PostDoc } from '~~/shared/types'
 
 const { brand, load, save } = useBrand()
@@ -352,6 +353,21 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
             <dd>{{ status?.paths.output }}</dd>
           </dl>
           <button class="btn sm" @click="openOutput"><UiIcon name="folder" :size="14" /> Buka folder hasil</button>
+        </section>
+
+        <section class="sec">
+          <h2 class="slug slug-rule">08 · Ukuran ekspor</h2>
+          <div>
+            <p class="label">File yang dibuat saat ekspor</p>
+            <div class="seg">
+              <button v-for="s in EXPORT_SIZES" :key="s.id" type="button" :class="{ on: form.exportSize === s.id }" @click="form.exportSize = s.id">{{ s.label }}</button>
+            </div>
+            <p class="hint">
+              HD 1080×1350 adalah ukuran feed Facebook. 4K 3072×3840 digambar ulang di ukuran itu: huruf dan bentuk tajam, dan foto
+              diambil dari file aslinya, jadi detailnya sebanyak foto sumbernya (foto kecil tidak bisa jadi lebih detail). File 4K
+              bernama <code>…-4k.png</code>, sekitar 5–30 MB. Berlaku juga untuk ZIP dan simpan semua di Batch.
+            </p>
+          </div>
         </section>
       </div>
 

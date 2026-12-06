@@ -54,6 +54,20 @@ export interface Ctx2D {
   measureText(text: string): TextMetricsLike
   fillText(text: string, x: number, y: number): void
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): GradientLike
+  getTransform?(): { a: number; b: number }
+}
+
+/**
+ * A shadow in the post's own pixels. The canvas draws shadows in its device pixels (its scale does not reach
+ * them), so the blur and the offset are scaled here: the same soft shadow in the preview, in HD and in 4K.
+ */
+export function setShadow(ctx: Ctx2D, color: string, blur: number, y: number, x = 0) {
+  const t = ctx.getTransform?.()
+  const k = t ? Math.hypot(t.a, t.b) || 1 : 1
+  ctx.shadowColor = color
+  ctx.shadowBlur = blur * k
+  ctx.shadowOffsetX = x * k
+  ctx.shadowOffsetY = y * k
 }
 
 /** drawImage with a loosely typed source (each platform has its own image class). */

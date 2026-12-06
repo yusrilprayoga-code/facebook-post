@@ -6,6 +6,8 @@ import type { Zippable } from 'fflate'
 import type { ExportResult } from '~~/shared/api'
 import { fullCaption } from '~~/shared/copy'
 import { exportBaseName, localDay, slugify } from '~~/shared/files'
+import { exportFiles, exportSuffix, exportWidth } from '~~/shared/render/export'
+import { getTemplate } from '~~/shared/templates'
 import type { PostDoc } from '~~/shared/types'
 
 interface Job {
@@ -138,9 +140,12 @@ async function zipAll() {
     progress.total = posts.length
     const files: Zippable = {}
     for (const p of posts) {
-      const blob = await renderPostBlob(p, b)
       const base = exportBaseName(b.pageName, p.headline, p.id)
-      files[`${base}.png`] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
+      // the export sizes from the settings: HD, 4K or both (each drawn at its size)
+      for (const file of exportFiles(b.exportSize)) {
+        const blob = await renderPostBlob(p, b, undefined, exportWidth(file, getTemplate(p.templateId).size))
+        files[`${base}${exportSuffix(file)}.png`] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
+      }
       files[`${base}.txt`] = strToU8(`${fullCaption(p)}\n`)
       progress.done++
     }
@@ -163,10 +168,10 @@ async function saveAll() {
     progress.done = 0
     progress.total = posts.length
     for (const p of posts) {
-      const blob = await renderPostBlob(p, b)
-      const res = await $fetch<ExportResult>(`/api/posts/${p.id}/export`, { method: 'POST', body: { png: await blobToDataUrl(blob) } })
+      const done = await exportPostFiles<ExportResult>(p, b)
+      const res = done[done.length - 1]?.res
       const j = finished.value.find(x => x.post?.id === p.id)
-      if (j) j.post = res.post
+      if (j && res) j.post = res.post
       progress.done++
     }
     toast.ok(`${posts.length} post tersimpan di output/${localDay()}/ (PNG + caption).`, {

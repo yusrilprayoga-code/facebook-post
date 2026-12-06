@@ -3,7 +3,7 @@
 import { fontString } from '../fonts'
 import { getTemplate } from '../templates'
 import type { Brand, PhotoState, Rect, TextStyle, VariantKnobs } from '../types'
-import { clamp, drawImageAny, roundRectPath } from './ctx'
+import { clamp, drawImageAny, roundRectPath, setShadow } from './ctx'
 import type { Ctx2D, Drawable } from './ctx'
 import { designLayers } from './design'
 import type { DesignDoc, DesignLayer } from './design'
@@ -91,11 +91,7 @@ function drawLayer(ctx: Ctx2D, layer: Layer, doc: RenderDoc, brand: Brand, asset
     case 'fill':
       ctx.globalAlpha *= layer.alpha ?? 1
       ctx.fillStyle = layer.color
-      if (layer.shadow) {
-        ctx.shadowColor = layer.shadow.color
-        ctx.shadowBlur = layer.shadow.blur
-        ctx.shadowOffsetY = layer.shadow.y
-      }
+      if (layer.shadow) setShadow(ctx, layer.shadow.color, layer.shadow.blur, layer.shadow.y)
       if (layer.ellipse) {
         ellipsePath(ctx, layer.rect)
         ctx.fill()
@@ -343,11 +339,7 @@ function drawLabel(ctx: Ctx2D, l: LabelLayer) {
     ctx.fillRect(box.x - r.gap - r.len, cy - r.width / 2, r.len, r.width)
     ctx.fillRect(box.x + bw + r.gap, cy - r.width / 2, r.len, r.width)
   }
-  if (l.shadow) {
-    ctx.shadowColor = 'rgba(0,0,0,0.6)'
-    ctx.shadowBlur = 8
-    ctx.shadowOffsetY = 1
-  }
+  if (l.shadow) setShadow(ctx, 'rgba(0,0,0,0.6)', 8, 1)
   ctx.fillStyle = l.color
   fillTracked(ctx, l.text, box.x + padX, box.y + bh / 2 + l.size * 0.355, l.size, tracking)
 }

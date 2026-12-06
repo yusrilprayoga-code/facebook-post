@@ -1,6 +1,7 @@
 // Brand defaults (neotivee) and the default text style of new posts.
 import { AI_PROVIDERS, cleanModelId, isAiProvider } from './ai'
 import { DEFAULT_FONT, fontWeights } from './fonts'
+import { isExportSize } from './render/export'
 import { TEMPLATES } from './templates'
 import type { Brand, TemplateSetting, TextStyle } from './types'
 
@@ -16,6 +17,7 @@ export function defaultBrand(): Brand {
     emoji: true,
     copyLang: 'id',
     autoTranslate: true,
+    exportSize: 'both',
     ctas: [],
     credit: { enabled: false, prefix: 'Foto:' },
     templates: Object.fromEntries(TEMPLATES.map(t => [t.id, { enabled: true, weight: t.defaultWeight }])),
@@ -49,6 +51,7 @@ export function normalizeBrand(raw: Partial<Brand> | null | undefined): Brand {
     emoji: raw.emoji ?? d.emoji,
     copyLang: raw.copyLang === 'en' ? 'en' : 'id',
     autoTranslate: raw.autoTranslate !== false,
+    exportSize: isExportSize(raw.exportSize) ? raw.exportSize : d.exportSize,
     ctas: Array.isArray(raw.ctas) ? raw.ctas.map(s => String(s).trim()).filter(Boolean) : d.ctas,
     credit: { enabled: raw.credit?.enabled ?? d.credit.enabled, prefix: raw.credit?.prefix ?? d.credit.prefix },
     templates,
