@@ -56,7 +56,7 @@ async function onFiles(e: Event) {
         inputmode="url"
         autocomplete="off"
         spellcheck="false"
-        :placeholder="props.hero ? 'Tempel link postingan Facebook di sini…' : 'Tempel link postingan, lalu Enter'"
+        :placeholder="props.hero ? 'Tempel link postingan Facebook' : 'Tempel link postingan, lalu Enter'"
         :disabled="busy"
         aria-label="Link postingan"
       >
@@ -94,12 +94,12 @@ async function onFiles(e: Event) {
 .bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   background: var(--bg-deep);
   border: 1px solid var(--line-2);
   border-radius: 4px;
   padding: 4px 4px 4px 12px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .bar:focus-within {
   border-color: var(--hl);
@@ -115,22 +115,21 @@ async function onFiles(e: Event) {
   border: 0;
   background: transparent;
   outline: none;
-  padding: 8px 6px;
+  padding: 8px 4px;
   font-size: 14px;
   color: var(--paper);
 }
 .url::placeholder {
-  color: #5f5b51;
+  color: #6f6a5f;
 }
 .big .bar {
-  padding: 7px 7px 7px 18px;
-  border-radius: 5px;
-  border-width: 1.5px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 6px;
 }
 .big .url {
   font-size: 18px;
   padding: 12px 8px;
-  font-weight: 480;
+  font-weight: 400;
 }
 .more.on {
   color: var(--hl);
@@ -145,12 +144,12 @@ async function onFiles(e: Event) {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   font-size: 12px;
   color: var(--paper-2);
 }
 .tip {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   color: var(--muted);
   font-size: 13px;
 }
@@ -159,7 +158,7 @@ async function onFiles(e: Event) {
 }
 .fold-enter-active,
 .fold-leave-active {
-  transition: all 0.2s var(--ease);
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
 }
 .fold-enter-from,
 .fold-leave-to {

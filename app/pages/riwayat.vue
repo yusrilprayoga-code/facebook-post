@@ -64,7 +64,7 @@ async function openOutput() {
     <header class="page-head">
       <div>
         <p class="slug">Riwayat</p>
-        <h1 class="display page-title">Semua post.</h1>
+        <h1 class="display page-title">Semua post</h1>
         <p class="page-sub">Draf, yang sudah diekspor, dan yang sudah diunggah. Tandai "diunggah" setelah posting supaya antrean tetap rapi.</p>
       </div>
       <button class="btn" @click="openOutput"><UiIcon name="folder" :size="16" /> Buka folder output</button>
@@ -80,7 +80,7 @@ async function openOutput() {
         <option value="">Semua template</option>
         <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ t.name }}</option>
       </select>
-      <input v-model="q" class="field search" type="search" placeholder="Cari judul, caption, link…">
+      <input v-model="q" class="field search" type="search" placeholder="Cari judul, caption, link">
     </div>
 
     <p v-if="posts && !shown.length" class="empty">{{ posts.length ? 'Tidak ada post yang cocok.' : 'Belum ada post. Mulai dari Studio.' }}</p>

@@ -75,7 +75,7 @@ const enabledCount = computed(() => TEMPLATES.filter(t => setting(t.id).enabled 
     <header class="page-head">
       <div>
         <p class="slug">Template</p>
-        <h1 class="display page-title">{{ TEMPLATES.length }} template, bergiliran.</h1>
+        <h1 class="display page-title">{{ TEMPLATES.length }} template, bergiliran</h1>
         <p class="page-sub">
           Setiap post baru memakai template yang berbeda dari dua post sebelumnya. Template yang lama tidak muncul
           lebih berpeluang dipilih, dan tiap pemakaian mendapat warna aksen, posisi logo, serta ukuran panel yang lain.
@@ -162,12 +162,12 @@ const enabledCount = computed(() => TEMPLATES.filter(t => setting(t.id).enabled 
   padding: 5px 9px 5px 7px;
   border: 1px solid var(--line-2);
   border-radius: 2px;
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: 13px;
+  font-weight: 500;
   background: var(--bg-deep);
 }
 .chips li.first {
-  border-color: var(--hl);
+  border-color: var(--paper);
   color: var(--hl);
 }
 .chips.past li {
@@ -212,7 +212,7 @@ const enabledCount = computed(() => TEMPLATES.filter(t => setting(t.id).enabled 
 .tc h3 {
   margin: 0;
   font-size: 19px;
-  font-weight: 740;
+  font-weight: 600;
   letter-spacing: -0.015em;
 }
 .used {
@@ -222,7 +222,7 @@ const enabledCount = computed(() => TEMPLATES.filter(t => setting(t.id).enabled 
 .blurb {
   margin: 0;
   color: var(--paper-2);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .val {
   float: right;

@@ -74,13 +74,15 @@ export function ocrCrop(img: Image, r: { x: number; y: number; w: number; h: num
   return c.toBuffer('image/png')
 }
 
-export async function renderPng(doc: RenderDoc, brand: Brand, photo: Drawable | null, logo: Drawable | null, width = 1080): Promise<Buffer> {
+export async function renderPng(
+  doc: RenderDoc, brand: Brand, photo: Drawable | null, logo: Drawable | null, width = 1080, images: Record<string, Drawable | null> = {},
+): Promise<Buffer> {
   const t = getTemplate(doc.templateId)
   const s = width / t.size.w
   const c = createCanvas(Math.round(t.size.w * s), Math.round(t.size.h * s))
   const ctx = c.getContext('2d')
   ctx.scale(s, s)
-  renderPost(ctx as unknown as Ctx2D, doc, brand, { photo, logo })
+  renderPost(ctx as unknown as Ctx2D, doc, brand, { photo, logo, images })
   return c.toBuffer('image/png')
 }
 

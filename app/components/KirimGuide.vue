@@ -9,7 +9,7 @@ async function copyCode() {
     await navigator.clipboard.writeText(bookmarkletHref(location.origin, kirimKey()))
     toast.ok('Kode tersalin. Buat bookmark baru bernama "Kirim ke Studio" lalu tempel kodenya di kolom URL.')
   } catch {
-    toast.err('Clipboard tidak bisa dipakai di sini. Seret saja tombol kuningnya ke bookmark bar.')
+    toast.err('Clipboard tidak bisa dipakai di sini. Seret saja tombol Kirim ke Studio ke bookmark bar.')
   }
 }
 </script>
@@ -22,7 +22,7 @@ async function copyCode() {
         <KirimBookmark big />
         <p class="drag-hint">
           <svg width="34" height="14" viewBox="0 0 34 14" aria-hidden="true"><path d="M33 7H3M8 1.5L2.5 7 8 12.5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-          <span>Seret tombol kuning ini ke <b>bookmark bar</b> browser, jangan diklik.</span>
+          <span>Seret tombol ini ke <b>bookmark bar</b> browser, jangan diklik.</span>
         </p>
       </div>
 
@@ -46,7 +46,7 @@ async function copyCode() {
         <li>Bookmark bar tidak kelihatan? Tekan <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>.</li>
         <li>
           Tidak bisa diseret? <button type="button" class="linkish" @click="copyCode">Salin kodenya</button>, klik kanan bookmark
-          bar → <i>Tambahkan halaman…</i>, beri nama <b>Kirim ke Studio</b>, lalu tempel kodenya di kolom URL.
+          bar → <b>Tambahkan halaman…</b>, beri nama <b>Kirim ke Studio</b>, lalu tempel kodenya di kolom URL.
         </li>
       </ul>
     </section>
@@ -55,7 +55,7 @@ async function copyCode() {
       <div class="st rise" style="animation-delay: 0.06s">
         <span class="n mono">02</span>
         <h3>Buka postingannya</h3>
-        <p>Di Facebook, buka postingannya atau klik fotonya sampai tampil besar. Captionnya panjang? Klik <i>Lihat selengkapnya</i> dulu.</p>
+        <p>Di Facebook, buka postingannya atau klik fotonya sampai tampil besar. Captionnya panjang? Klik <b>Lihat selengkapnya</b> dulu.</p>
       </div>
       <div class="st rise" style="animation-delay: 0.12s">
         <span class="n mono">03</span>
@@ -78,12 +78,11 @@ async function copyCode() {
 <style scoped>
 .kg {
   display: grid;
-  gap: 18px;
-  max-width: 980px;
+  gap: 16px;
 }
 .slug .n,
 .st .n {
-  color: var(--hl);
+  color: var(--muted);
 }
 .install {
   padding: 22px 24px 20px;
@@ -105,7 +104,7 @@ async function copyCode() {
 }
 .drag-hint svg {
   flex: none;
-  color: var(--hl);
+  color: var(--paper-2);
 }
 .drag-hint b {
   color: var(--paper);
@@ -144,7 +143,7 @@ async function copyCode() {
   border-radius: 20px;
   background: var(--panel-2);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -170,13 +169,12 @@ async function copyCode() {
   outline: 1px dashed rgba(255, 212, 0, 0.55);
   outline-offset: -1px;
   background: rgba(255, 212, 0, 0.07);
-  font-weight: 650;
+  font-weight: 500;
 }
 .mock-note {
   margin-left: 8px;
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  color: var(--hl);
+  font-size: 11px;
+  color: var(--paper-2);
   white-space: nowrap;
 }
 .tips {
@@ -185,7 +183,7 @@ async function copyCode() {
   list-style: none;
   display: grid;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--paper-2);
 }
 .tips li::before {
@@ -196,9 +194,9 @@ async function copyCode() {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--hl);
+  color: var(--paper);
   font: inherit;
-  font-weight: 650;
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -211,7 +209,7 @@ kbd {
   border-radius: 3px;
   background: var(--panel-2);
   color: var(--paper);
-  font: 500 11.5px/1.3 var(--mono);
+  font: 500 12px/1.3 var(--mono);
 }
 .use {
   display: grid;
@@ -230,11 +228,11 @@ kbd {
 .st h3 {
   margin: 12px 0 8px;
   font-size: 21px;
-  font-weight: 760;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .st h3 .nm {
-  color: var(--hl);
+  color: var(--paper);
 }
 .st p {
   margin: 0;

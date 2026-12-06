@@ -30,7 +30,7 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
     <section class="hero">
       <div class="hero-copy rise">
         <p class="slug slug-rule">Studio post · {{ brand?.pageName ?? 'neotivee' }}</p>
-        <h1 class="display">Tempel link.<br>Foto masuk <mark>template.</mark><br>Judul &amp; caption jadi.</h1>
+        <h1 class="display">Tempel link, foto masuk <mark>template</mark>,<br>judul dan caption jadi</h1>
         <p class="page-sub">
           Foto diambil dari postingan, panel teksnya dipotong, lalu dimasukkan ke template yang bergiliran.
           Judul dan caption ditulis ulang dengan kata-kata baru. Periksa, ekspor, upload.
@@ -73,7 +73,7 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
 
     <section v-if="queue.length" class="block">
       <div class="block-head">
-        <h2 class="slug slug-rule grow">Antrean · belum diekspor <span class="count">{{ queue.length }}</span></h2>
+        <h2 class="slug slug-rule grow">Antrean · belum diekspor <span class="count">{{ queue.length }} post</span></h2>
         <NuxtLink to="/riwayat" class="btn ghost sm">Semua post <UiIcon name="arrow" :size="14" /></NuxtLink>
       </div>
       <div class="grid">
@@ -99,38 +99,39 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
 
 <style scoped>
 .home {
-  padding-top: 46px;
+  padding-top: 48px;
 }
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 48px;
   align-items: start;
 }
+/* the home of an app: a statement, at the size of a page title that leads, not a landing hero */
 .hero h1 {
-  font-size: clamp(44px, 6.2vw, 86px);
-  margin: 22px 0 0;
+  font-size: clamp(36px, 4vw, 56px);
+  margin: 24px 0 0;
 }
 .hero h1 mark {
   padding: 0 0.08em;
 }
 .hero .page-sub {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 .hero-import {
-  margin-top: 30px;
-  max-width: 880px;
+  margin-top: 32px;
+  max-width: 1200px;
 }
 .kirim-strip {
   display: flex;
   align-items: center;
-  gap: 14px;
-  max-width: 880px;
-  margin-top: 14px;
-  padding: 10px 14px;
+  gap: 16px;
+  max-width: 1200px;
+  margin-top: 16px;
+  padding: 8px 16px;
   border: 1px dashed var(--line-2);
   border-radius: 3px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--paper-2);
 }
 .kirim-strip p {
@@ -140,59 +141,61 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
 }
 .ks-tag {
   flex: none;
-  padding: 3px 6px 2px;
+  padding: 4px 8px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  border-radius: 3px;
+  font-size: 11px;
   color: var(--muted);
 }
 .ks-more {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--paper);
-  font-weight: 650;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+  transition: color 0.15s var(--ease);
 }
 .ks-more:hover {
-  color: var(--hl);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .rot {
-  padding: 18px 18px 18px;
+  padding: 20px;
   margin-top: 8px;
 }
 .rot-sub {
-  margin: 14px 0 8px;
+  margin: 16px 0 8px;
   font-size: 13px;
   color: var(--paper-2);
 }
 .rot-list {
   list-style: none;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   padding: 0;
 }
 .rot-list li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 0;
+  gap: 12px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
-  font-weight: 560;
+  font-weight: 500;
+  color: var(--paper-2);
 }
+/* the next one leads by colour of text, not by the accent */
 .rot-list li:first-child .nm {
-  color: var(--hl);
+  color: var(--paper);
 }
 .idx {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .rot .hint {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
 }
 .steps {
   display: grid;
@@ -204,17 +207,17 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
 }
 .step {
   background: var(--bg);
-  padding: 22px 22px 26px;
+  padding: 24px;
 }
 .step .num {
-  font-size: 11px;
-  color: var(--hl);
+  font-size: 12px;
+  color: var(--muted);
 }
 .step h3 {
-  margin: 14px 0 8px;
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: -0.02em;
+  margin: 12px 0 8px;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 .step p {
   margin: 0;
@@ -228,33 +231,27 @@ const nextUp = computed(() => (rotation.value?.preview ?? []).slice(0, 6))
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 .block-head h2 {
   margin: 0;
 }
+/* a count is quiet meta */
 .count {
-  display: inline-block;
   margin-left: 8px;
-  padding: 2px 6px;
-  background: var(--hl);
-  color: var(--hl-ink);
-  border-radius: 2px;
-  letter-spacing: 0.04em;
+  color: var(--paper-2);
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 34px 26px;
+  gap: 32px 24px;
 }
 .grid.small {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 .foot {
-  margin-top: 70px;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  margin-top: 64px;
+  font-size: 12px;
   color: var(--muted);
 }
 @media (max-width: 1050px) {

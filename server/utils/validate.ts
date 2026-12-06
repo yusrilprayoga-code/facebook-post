@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { normalizeTag } from '../../shared/brand'
 import { FONT_FAMILIES } from '../../shared/fonts'
+import { normalizeDesign } from '../../shared/render/design'
 import { TEMPLATES } from '../../shared/templates'
 import type { PostDoc } from '../../shared/types'
 
@@ -46,6 +47,8 @@ export const PostPatchSchema = z.object({
     .optional(),
   // corrected source text (e.g. when OCR misread the picture), used by "tulis ulang"
   source: z.object({ text: z.string().max(8000).optional(), ocr: z.string().max(8000).optional() }).optional(),
+  // free editing: the picture's own layers (cleaned by normalizeDesign), or null for the template again
+  design: z.unknown().optional(),
 })
 
 export type PostPatch = z.infer<typeof PostPatchSchema>
@@ -72,6 +75,7 @@ export function applyPatch(p: PostDoc, patch: PostPatch): PostDoc {
   if (patch.credit !== undefined) next.credit = patch.credit
   if (patch.status) next.status = patch.status
   if (patch.text) next.text = patch.text
+  if (patch.design !== undefined) next.design = patch.design === null ? null : normalizeDesign(patch.design)
   if (patch.source) {
     next.source = { ...p.source }
     if (patch.source.text !== undefined) next.source.text = patch.source.text.trim() || undefined

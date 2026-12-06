@@ -24,6 +24,8 @@ Buka http://localhost:3000.
 
 Kalau muncul error tentang `@rolldown/binding-…`, jalankan `npm install -O @rolldown/binding-win32-x64-msvc`.
 
+Untuk merender video TikTok (menu **Video**) butuh ffmpeg: `winget install ffmpeg`, lalu jalankan ulang studio. Tanpa ffmpeg, naskah dan pratinjau video tetap jalan.
+
 Versi produksi (lebih ringan, tanpa hot reload):
 
 ```powershell
@@ -41,9 +43,11 @@ npm start          # http://localhost:3000 · port lain: isi PORT di .env
    - Link yang sudah pernah diimpor diberi tanda, jadi tidak posting dobel.
 2. **Rapikan di editor.**
    - Geser foto dengan drag, zoom dengan scroll.
+   - Papan tempat gambar bisa digeser dan di-zoom seperti kanvas: seret area kosong (atau tahan Spasi lalu seret), Ctrl+scroll untuk zoom, tombol di kanan bawah untuk −, 100% dan pas di layar.
    - Pilih salah satu judul atau tulis sendiri. Kata di antara bintang, misalnya `*288 Meter*`, diberi sorotan.
    - Tombol **ID / EN** di bagian Judul memindah judul dan caption antara bahasa Indonesia dan Inggris.
    - Di panel kanan bisa ganti font, ketebalan, ukuran, huruf kapital, warna aksen, posisi logo, ukuran panel, label, dan kredit.
+   - Butuh lebih bebas? Tombol **Edit** di atas kanvas membuka edit bebas seperti di Canva (lihat bagian di bawah).
    - Semua perubahan tersimpan otomatis.
 3. **Ekspor** dengan Ctrl+Enter.
    - PNG terunduh dan tersimpan di `output/<tanggal>/`, bersama file `.txt` berisi caption + hashtag.
@@ -61,6 +65,25 @@ npm start          # http://localhost:3000 · port lain: isi PORT di .env
 | drag · scroll | geser · zoom foto |
 | panah · `+` `-` | geser · zoom foto dengan keyboard (saat foto dipilih) |
 | klik dua kali di foto | pusatkan lagi |
+| E | buka edit bebas |
+| seret area kosong · Spasi+seret · scroll | geser papan |
+| Ctrl+scroll · Ctrl+= · Ctrl+- | zoom papan |
+| Shift+1 · Ctrl+0 · klik dua kali di papan | papan pas di layar |
+| Shift+0 | papan ukuran asli (100%) |
+| Ctrl+\ | buka atau tutup sidebar (di halaman mana saja) |
+
+## Edit bebas (opsional, seperti Canva)
+
+Tombol **Edit** di atas kanvas (atau tekan E) membuka mode edit bebas. Kalau tidak diklik, editor tetap bekerja seperti biasa dengan template.
+
+- Desain post dibekukan jadi lapisan: foto, panel, judul, label, logo, alamat halaman. Judul, label, kredit, dan alamat halaman tetap tersambung ke post, jadi mengetik judul di kanvas juga mengubah judul post-nya.
+- **Pilih dan pindah:** klik untuk memilih, seret untuk memindah. Lapisan menempel ke tepi gambar dan ke lapisan lain; tahan Alt supaya bebas.
+- **Ukuran dan putaran:** pegangan sudut mengubah ukuran dengan proporsi tetap (teks ikut membesar), pegangan sisi meregang, pegangan bulat memutar (menempel tiap 45°, dengan Shift tiap 15°).
+- **Ketik dan atur isi:** klik dua kali di teks untuk mengetik langsung (Ctrl+Enter simpan, Esc batal). Klik dua kali di foto atau gambar untuk mengatur isinya (scroll untuk zoom).
+- **Bilah atas:** tambah Teks, Kotak, Lingkaran, Garis, atau Gambar; font, ukuran, warna, sorotan, rata; transparansi; Posisi (rata dan urutan lapisan); urungkan dan ulangi; **Kembali ke template**; **Selesai**.
+- **Panel kanan "Edit bebas":** daftar lapisan (sembunyikan, kunci) dan semua angkanya: X, Y, lebar, tinggi, putaran, tepi, bayangan, dan lain-lain.
+- **Pintasan:** Delete hapus, panah geser (Shift = 10 px), Ctrl+Z dan Ctrl+Y, Ctrl+D gandakan, Enter mulai mengetik, Esc lepas pilihan.
+- Ekspor memakai desain bebas itu. **Kembali ke template** membuang editan bebas setelah ditanya dulu. Ganti template atau variasi juga bertanya dulu.
 
 ## Kirim ke Studio (bookmark untuk Facebook)
 
@@ -69,13 +92,15 @@ Facebook menyusun halaman postingan hanya untuk orang yang login, jadi studio (y
 **Memasang (sekali saja):**
 
 1. Buka halaman **Kirim** di studio (http://localhost:3000/kirim), atau lihat strip "Facebook" di halaman Studio.
-2. Seret tombol kuning **Kirim ke Studio** ke bookmark bar browser. Kalau bookmark bar tidak kelihatan, tekan Ctrl+Shift+B.
+2. Seret tombol **Kirim ke Studio** (yang berpita kuning) ke bookmark bar browser. Kalau bookmark bar tidak kelihatan, tekan Ctrl+Shift+B.
 3. Tidak bisa diseret? Klik **Salin kodenya**, lalu klik kanan bookmark bar → *Tambahkan halaman…*, beri nama `Kirim ke Studio`, dan tempel kodenya di kolom URL.
 
 **Memakai:**
 
 1. Di Facebook, buka postingannya atau klik fotonya sampai tampil besar. Kalau captionnya panjang, klik *Lihat selengkapnya* dulu.
 2. Klik bookmark **Kirim ke Studio**. Studio terbuka di tab baru dan langsung masuk ke editor.
+   - Deskripsinya ikut terbaca: di feed dari teks postingan, di penampil foto dari deskripsi di samping foto (komentar dan tombol tidak ikut). Deskripsi yang terpotong dibuka dulu lewat *Lihat selengkapnya*, jadi yang terkirim utuh.
+   - Kalau deskripsinya berbahasa lain (Inggris, Jepang, Mandarin, …), studio langsung **menerjemahkannya** ke bahasa Indonesia: judul dan caption adalah terjemahannya, bukan tulisan ulang. Di editor muncul tanda *terjemahan · Inggris*, dan teks aslinya tetap bisa dilihat di bagian Terjemahkan. Ini berlaku juga untuk link dan upload dengan teks. Butuh AI; bisa dimatikan di Atur → Caption.
 3. Mau memakai sebagian teks saja? Blok teksnya dulu sebelum klik. Teks yang diblok dipakai sebagai teks postingan.
 
 **Kalau gagal:** halaman Kirim menampilkan alasannya. Klik kanan fotonya di Facebook → **Salin gambar**, kembali ke tab studio itu, lalu tekan Ctrl+V. Caption dan link dari bookmark tetap dipakai.
@@ -88,9 +113,13 @@ Catatan:
 
 ## Halaman
 
+Sidebar di kiri bisa dibuka (ikon dan nama) atau ditutup (ikon saja, namanya muncul saat mouse di atas ikon) lewat tombol di bawahnya atau Ctrl+\. Pilihannya diingat browser. Semua halaman memenuhi lebar jendela, juga di layar yang sangat lebar: kartu post dan template menambah kolom, bagian Pengaturan berjajar.
+
 - **Studio**: tempel link, antrean draft, pratinjau template berikutnya.
 - **Kirim** (`/kirim`): tempat bookmark Kirim ke Studio mendarat, sekaligus cara memasangnya.
 - **Batch**: banyak link/gambar sekaligus. Unduh semuanya sebagai ZIP (PNG + `.txt` per post), atau simpan semua ke `output/`.
+- **Video**: dari satu post, video fakta (kolase kertas, tanpa keranjang) dan video keranjang (rekaman sendiri + kartu fakta), plus momen fenomena alam siap pakai (lihat bagian Video TikTok).
+- **Afiliasi**: video keranjang untuk seminggu sekaligus: etalase produkmu, rencana mingguan, sesi rekam dengan upload sekaligus, antrian render, paket posting, dan hasilnya (lihat bagian Afiliasi).
 - **Riwayat**: semua post dengan statusnya (Draft, Siap, Diekspor, Diunggah). Ada pencarian, filter, dan tombol buka folder hasil.
 - **Template**: lihat semua template, matikan yang tidak mau dipakai, atur seberapa sering muncul (1–5).
 - **Atur**: nama & alamat halaman, logo (teks atau gambar), palet warna, font bawaan, hashtag tetap, kalimat ajakan, emoji, kredit sumber, AI.
@@ -135,6 +164,8 @@ Font yang tersedia: Montserrat, Poppins, Anton, dan Bebas Neue. File TTF-nya ada
 
 Bawaannya Montserrat **Black (900)**. "Montserrat" + Bold di Canva tampil lebih tebal daripada Montserrat Bold versi sekarang, dan yang paling mirip adalah Black. Perbandingannya ada di `test-output/_banding-klasik.png`: paling kiri post asli, lalu 700, 800, 900.
 
+Video TikTok memakai Instrument Serif (OFL) dan Permanent Marker (Apache 2.0), ditambah Montserrat, Anton, dan Bebas Neue.
+
 **Menambah font:**
 
 1. Taruh file TTF di `public/fonts`.
@@ -166,6 +197,14 @@ Bawaannya Montserrat **Black (900)**. "Montserrat" + Bold di Canva tampil lebih 
 - Bahasa yang tampil pertama untuk post baru dipilih di **Atur → Caption**.
 - Penulis offline tidak bisa menerjemahkan. Sumber berbahasa Inggris tetap ditulis dalam bahasa Inggris, tanpa kata pembuka bahasa Indonesia yang ditempel.
 
+**Terjemahkan teks dari halaman lain** (editor → bagian **06 Terjemahkan**, perlu AI)
+
+- Tempel judul dan/atau deskripsi aslinya, dalam bahasa apa saja (Inggris, Mandarin, Korea, Jepang, …). Pilih **Terjemahkan ke**: Indonesia (santai) atau English. Tekan **Terjemahkan**, atau Ctrl+Enter di kotaknya.
+- Bedanya dengan tombol AI biasa: ini terjemahan, bukan tulisan baru. Semua fakta, nama, angka, dan urutan cerita tetap ada; kalimatnya disusun ulang supaya enak dibaca. Hashtag, tautan, dan ajakan follow dari halaman asal dibuang.
+- Hasilnya mengganti judul dan caption post: 5 pilihan judul (yang pertama paling dekat dengan judul asli) dan caption terjemahan deskripsi lengkap. Ditulis sekalian dalam bahasa Indonesia dan Inggris, jadi tombol **ID / EN** langsung bisa dipakai.
+- Bahasa asal yang dikenali dan model yang menerjemahkan tertulis di bawah tombol dan di catatan post.
+- Kalau post belum punya teks sumber, teks yang ditempel disimpan sebagai **Teks postingan** di bagian Sumber. *Ambil dari sumber* mengisi kotak deskripsi dengan teks sumber yang sudah ada.
+
 Ada tiga layanan. Pilih di **Atur → Penulis AI**. Pilihan "Otomatis" memakai yang pertama terhubung: Claude, lalu Gemini, lalu NVIDIA.
 
 | Layanan | Kunci | Model bawaan | Catatan |
@@ -181,6 +220,121 @@ Cara menghubungkan (cukup sekali):
 
 Setelah itu nyalakan **AI** di halaman Atur. Model lain bisa dipilih di sana per layanan. Model bawaannya bisa diganti juga dengan `NUXT_GEMINI_MODEL`, `NUXT_NVIDIA_MODEL`, dan `NUXT_AI_MODEL` (lihat `.env.example`).
 
+## Video TikTok (afiliasi)
+
+Menu **Video** membuat dua video dari satu post. Alasannya aturan TikTok Shop Indonesia: *"Kami melarang konten yang bersumber dari pengguna lain, platform lain, atau materi berhak cipta, serta konten yang tidak direkam secara langsung"*. Konten yang isinya sebagian besar gambar diam atau adegan statis tanpa interaksi suara juga dihitung berkualitas rendah.
+
+| | Video fakta | Video keranjang |
+|---|---|---|
+| Isi | kolase kertas dari post: judul, fakta, pertanyaan | rekamanmu sendiri dengan produk asli + kartu fakta dari studio |
+| Keranjang kuning | **tidak boleh** (animasi, foto dari halaman lain) | boleh |
+| Gunanya | jangkauan dan pengikut | penjualan afiliasi |
+| Dibuat oleh | studio, penuh | kamu merekam, studio menulis naskah dan menyusun videonya |
+
+Editor video ditata seperti editor video di komputer dan memenuhi jendela: panel media di kiri, pratinjau 9:16 di tengah, properti dan rencana di kanan, lalu alat dan timeline selebar layar di bawah. Garis di atas timeline bisa ditarik naik-turun: timeline makin tinggi, frame dan gambar kecil di dalamnya ikut membesar (pratinjau mengecil, dan sebaliknya). Panah atas/bawah saat garisnya dipilih juga menggesernya, klik dua kali mengembalikan tinggi awal, dan tingginya diingat per tab.
+
+**Video fakta** (tab pertama)
+
+- Naskah awal langsung jadi tanpa AI. **Tulis dengan AI** menulis ulang naskah, ide produk, dan caption dalam bahasa Indonesia santai.
+- Jenis adegan: Judul, Fakta, Angka, Zoom, Tanggal (sobekan kalender), Daftar (kertas bergaris dengan centang), dan Penutup. Teks di layar pakai `*bintang*` untuk stabilo.
+- Panel kiri berisi jenis adegan; klik salah satunya untuk menambah adegan itu setelah adegan yang dipilih.
+- **Timeline adegan** di bawah: klik untuk memilih, seret untuk mengubah urutan, tarik ujung kanan untuk mengubah lamanya (1,5–12 detik). Panah kiri/kanan pindah adegan.
+- Tampilan: warna kertas, foto berwarna atau cetak koran, stempel, akun di akhir, kredit foto, dan suara kertas.
+- **Render video** menghasilkan MP4 1080×1920 24 fps di `output/tiktok/<tanggal>/`, plus `.txt` berisi caption dan naskah suara.
+
+**Video keranjang** (tab kedua)
+
+1. **Produk.** Pilih satu ide. Ide ditulis dengan konsep *alat untuk melihat atau merasakan fakta itu sendiri*. Kata kuncinya bisa diklik untuk disalin, lalu cari produknya di TikTok Shop. Tulis nama produk persis seperti di keranjang.
+2. **Naskah rekam.** Pilih cara merekam:
+   - **Buktikan sendiri**: pakai produknya untuk melihat faktanya.
+   - **Coba di rumah**: kit atau eksperimen.
+   - **Jawab pertanyaan**: balas komentar penonton dengan video.
+   - **Hasil asli di kamarku**: review jujur.
+   - **Momen fenomena**: siapkan perlengkapan sebelum fenomena alam.
+
+   Studio menulis daftar shot: apa yang direkam, apa yang diucapkan, dan teks di layar. Pilihannya offline atau AI. Bagian "(isi sendiri: …)" diisi dengan pengalamanmu sendiri.
+3. **Rekam** dengan HP. Bacakan naskahnya lewat **Teleprompter**: spasi untuk mulai, panah untuk kecepatan, Esc untuk tutup. Bisa juga **Salin** naskahnya ke aplikasi teleprompter di HP.
+4. **Impor rekamannya.** Tekan **Impor** di panel Media, atau seret file ke panel Media atau langsung ke timeline. Maksimal 8 file dan 1 GB per file. Formatnya MP4, MOV, M4V, WEBM, atau MKV. Rekaman tersimpan di `data/clips/`.
+   - Video mendatar dipotong ke tengah jadi 9:16.
+   - Video HDR dari iPhone diubah ke warna biasa.
+   - Saat upload, ffmpeg mencari bagian yang ada suaramu.
+5. **Edit otomatis.** Tiga sakelar, semuanya menyala dari awal (Potong jeda dan Ratakan suara ada di tab **Properti** saat tidak ada yang dipilih, Subtitle di tab **Subtitle** panel Media):
+   - **Potong jeda**: bagian diam di awal dan akhir rekaman dibuang. Jeda di tengah yang lebih dari ±0,7 detik dipendekkan jadi tarikan napas singkat; jeda pendek dibiarkan supaya irama bicaramu tetap. Berapa detik yang terpotong tertulis di tiap rekaman.
+   - **Ratakan suara** ke sekitar −14 LUFS, kira-kira sekeras kebanyakan video TikTok.
+   - **Subtitle dari ucapanmu**: tekan *Buat subtitle dari ucapan*. Gemini mendengarkan rekamanmu (hanya suaranya, sebagai MP3 kecil; perlu `GEMINI_API_KEY`) dan menulis subtitle per 4 kata. Periksa ejaannya di *Ucapan di …* sebelum render. Sekalian, kartu fakta dipindah ke saat kata-katanya kamu ucapkan, dengan jeda baca minimal 1,2 detik per kartu. *Samakan kartu dengan ucapan* mengulang pemindahan itu saja.
+6. **Teks di layar.** Kartu fakta diambil dari naskah. Tab **Teks** di panel Media menambah kartu atas atau bawah di playhead dan mengisi ulang dari naskah. Tiap kartu bisa diatur waktunya dan diletakkan di pita atas atau bawah, supaya produk di tengah tetap terlihat. Subtitle otomatis naik ke atas kartu yang sedang di bawah.
+7. **Edit di timeline**, seperti editor video di komputer. Timeline punya empat lajur: Video, Teks, Subtitle, dan Musik. Arahkan mouse ke tombol mana pun untuk melihat namanya dan pintasannya; tekan **?** untuk daftar semua pintasan.
+   - **Putar** dengan Spasi atau tombol putar di bawah pratinjau. Rekamanmu diputar potongan demi potongan dengan kecepatan, volume, dan cerminnya, lengkap dengan kartu, subtitle, dan musik. Saat dijeda, layar menampilkan gambar persis seperti hasil render. Panah kiri/kanan maju-mundur 1 frame (Shift: 1 detik), panah atas/bawah melompat ke potongan sebelumnya/berikutnya, Home/End ke awal/akhir. Timecode tertulis jam:menit:detik:frame.
+   - **Klip dari panel Media**: seret ke timeline untuk menaruhnya di titik itu, atau tekan **+** di kliknya untuk menaruhnya setelah potongan di playhead. Satu rekaman boleh dipakai berkali-kali.
+   - **Alat**: Pilih (A) untuk menggeser dan memangkas, Pisau (B) untuk membelah di titik yang diklik.
+   - **Belah** (Ctrl+B atau S) di playhead. **Hapus kiri** (Q) dan **Hapus kanan** (W) membuang bagian sebelum atau sesudah playhead. **Tarik tepi** potongan untuk memangkas, **seret** potongan untuk mengubah urutan. **Hapus** (Delete), **Gandakan** (Ctrl+D), **Cerminkan**.
+   - **Urungkan** (Ctrl+Z) dan **Ulangi** (Ctrl+Shift+Z atau Ctrl+Y), sampai 100 langkah.
+   - **Penanda** (M) di playhead tampil di penggaris; klik untuk ke sana, klik dua kali untuk menghapus.
+   - **Snap** (N, ikon magnet): tepi yang ditarik menempel ke playhead, potongan, kartu, dan penanda.
+   - **Kepala lajur**: matikan suara rekaman atau musik, sembunyikan kartu atau subtitle (berlaku juga di hasil render), dan kunci lajur supaya tidak tergeser tanpa sengaja.
+   - **Properti** (panel kanan) menampilkan yang dipilih: potongan (kecepatan 0,5×–2×, volume suara 0–200%, cermin), kartu (teks, pita atas/bawah, mulai, lama), atau musik (volume). Tanpa pilihan, isinya data proyek dan edit otomatis. Naskah, produk, caption, dan daftar cek ada di tab **Rencana**.
+   - **Musik** (tab Audio; MP3, M4A, AAC, WAV, OGG) diputar berulang di bawah suaramu, dengan fade di awal dan akhir. Untuk video keranjang, pakai hanya musik yang boleh kamu pakai untuk promosi. Paling aman tambahkan musik dari pustaka musik komersial TikTok di aplikasinya saat posting.
+   - Zoom timeline dengan slider, tombol − +, Ctrl+scroll, atau Ctrl+= / Ctrl+- (Ctrl+0 pas di layar).
+   - Begitu diedit, timeline tidak lagi mengikuti urutan rekaman. Rekaman baru ditambahkan di ujungnya. **Atur ulang** mengembalikan timeline ke urutan rekaman (potong jeda tetap berlaku).
+8. **Render.** Hasilnya MP4 1080×1920 30 fps dengan suaramu sendiri (dan musik, kalau ada), persis seperti timeline, plus `.txt` berisi caption, produk, naskah, dan daftar cek.
+9. **Di TikTok:** unggah, lalu **Tambahkan tautan → Produk**, dan pilih produk yang sama persis.
+
+**Momen fenomena alam**
+
+- Di menu Video ada momen siap pakai, misalnya hujan meteor Geminid 13–14 Desember 2026.
+- Gambar langit malamnya digambar studio sendiri, jadi tidak memakai foto siapa pun.
+- Sumber faktanya ada di halaman momen.
+- Momen hilang dari menu setelah tanggalnya lewat.
+
+**Aturan TikTok yang perlu diingat.** Aturannya sering berubah, jadi cek lagi di aplikasi.
+
+- **Syarat keranjang.** Minimal 600 pengikut untuk video (1.000 untuk LIVE), 18 tahun ke atas dengan KTP, dan aktif posting dalam 28 hari terakhir. Di bawah 5.000 pengikut, maksimal 3 video berkeranjang per hari.
+- **Video berkeranjang.** Direkam sendiri, produk fisik terlihat, suaramu sendiri. Teks tidak menutupi produk, tidak ada klaim berlebihan, dan tidak ada ajakan beli di luar TikTok Shop.
+- **Label AI.** Konten dengan suara atau visual AI wajib diberi label AIGC.
+- **Topik sensitif.** Topik bencana, perang, atau korban tidak dibuatkan produk.
+
+## Afiliasi (video keranjang seminggu sekaligus)
+
+Menu **Afiliasi** mengotomatiskan semua langkah video keranjang, kecuali dua yang memang harus kamu lakukan sendiri: merekam produk aslinya dan memasang link produk saat posting.
+
+1. **Etalase.** Isi produk yang kamu punya atau sampelnya:
+   - nama persis seperti di keranjang;
+   - **kata kunci pencarian**, yaitu yang diketik pembeli di TikTok, misalnya "mainan kucing";
+   - kata kunci di TikTok Shop;
+   - **topik** yang cocok (Kucing, Satwa liar, Langit, …);
+   - cara merekam.
+
+   Bagian *Saran dari kontenmu* mengusulkan produk dari topik post-mu.
+2. **Buat rencana.** Studio memasangkan post-mu (dan momen fenomena alam) dengan produk di etalase yang cocok topiknya:
+   - satu video per hari;
+   - satu produk paling banyak dua kali seminggu;
+   - momen bertenggat diposting lebih dulu;
+   - post yang sensitif, sudah punya rekaman, atau sudah punya video keranjang dilewati.
+
+   Setiap video langsung mendapat naskah rekam yang dibuka kata kunci pencarian: diucapkan di kalimat pertama ("Lagi cari …?"), muncul di kartu pertama, dan membuka caption. **Tulis semua naskah dengan AI** menulis ulang semuanya satu per satu.
+3. **Sesi rekam.** Video dikelompokkan per produk. Teleprompter bisa dijalankan per video atau untuk semua video satu produk, dan naskahnya bisa disalin untuk aplikasi teleprompter di HP.
+4. **Upload sekaligus.** Selesai merekam, seret semua file sesi itu ke kotak upload produknya (atau tekan *Pilih rekaman*):
+   - file diurutkan menurut nama dari HP (IMG_0007 sebelum IMG_0012), yaitu urutan rekam;
+   - satu file per video, atau satu file per shot kalau jumlah file sama dengan jumlah shot; selain itu dibagi rata berurutan;
+   - tujuan tiap file bisa diubah (atau *Lewati*) sebelum upload, dan satu video paling banyak 8 rekaman;
+   - upload berjalan satu per satu; yang gagal bisa dicoba lagi.
+
+   Upload satu per satu di editor tiap video juga tetap bisa. Edit otomatisnya (potong jeda, ratakan suara, subtitle) ada di editor itu.
+5. **Render semua yang ada rekamannya.** Render berjalan di antrian, satu per satu. Antrian yang sama dipakai menu Video.
+6. **Siap posting.** Unduh MP4, salin caption, dan salin kata kunci produk untuk *Tambahkan tautan → Produk*. Setelah diunggah, tekan **Sudah diposting**.
+7. **Hasil.** Angka tiap video setelah tayang, dan apa artinya:
+   - **Impor** file dari TikTok apa adanya (CSV atau XLSX; kolomnya dikenali dari judulnya, bahasa Indonesia atau Inggris):
+     - *view per video*: TikTok Studio di komputer → Analitik → Konten → Unduh data;
+     - *view harian akun*: Analitik → Ikhtisar → Unduh data (pilih 60 hari supaya ada masa sebelum video keranjang);
+     - *klik produk, pesanan, komisi*: ekspor data video dari TikTok Shop (Pusat Afiliasi/Kreator).
+   - Baris dicocokkan dengan video keranjangmu lewat tautan atau ID video, kalau tidak ada lewat caption. Tanggal saja tidak dipakai, karena video fakta dari post yang sama sering tayang di hari yang sama. Video yang cocok tapi belum ditandai otomatis jadi *Diposting*. Video lain di file yang sama jadi pembanding: berapa view video biasamu.
+   - Tiap impor hanya mengisi angka yang ada di filenya (file Studio tidak punya pesanan, file TikTok Shop tidak punya suka), angka lain tetap.
+   - **Isi sendiri** di tabel *Per video* juga bisa (boleh "12,3rb"), termasuk tautan videonya supaya impor berikutnya cocok pasti.
+   - Yang ditampilkan: total view, klik, pesanan, dan komisi; grafik view harian akun dengan hari video keranjang tayang dan rata-rata sebelum vs sesudah video keranjang pertama (ada tampilan tabelnya); peringkat per produk, cara rekam, dan kata kunci; serta saran dalam kalimat biasa.
+   - **Rencana berikutnya belajar dari hasil.** Produk yang sudah menghasilkan pesanan didahulukan; yang penontonnya banyak klik (≥1%) dinaikkan; yang sudah 2 video dengan banyak view tapi tanpa klik dikurangi. Tetap hanya untuk post yang cocok topiknya.
+
+Data menu ini ada di `data/affiliate.json`. Videonya sendiri tersimpan di rencana video tiap post, jadi tab Video keranjang di menu Video menampilkan video yang sama. Produk dari etalase tetap dipilih walaupun naskah video fakta ditulis ulang.
+
 ## Folder
 
 | Folder | Isi |
@@ -189,6 +343,10 @@ Setelah itu nyalakan **AI** di halaman Atur. Model lain bisa dipilih di sana per
 | `data/media/` | foto sumber yang diimpor |
 | `data/tessdata/` | data bahasa OCR (jangan dihapus, nanti diunduh ulang) |
 | `output/YYYY-MM-DD/` | hasil ekspor: `neotivee-<judul>-<id>.png` + `.txt` |
+| `data/video/` | rencana video TikTok per post atau momen (`<id>.json`) |
+| `data/clips/<id>/` | rekaman sendiri untuk video keranjang, musiknya, dan buatan editor: salinan ringan untuk pemutar (`.proxy.mp4`) serta deretan gambar kecil untuk timeline (`.strip-54x96.jpg`) |
+| `data/affiliate.json` | menu Afiliasi: etalase produk, rencana mingguan, hasil tiap video, view harian akun, dan pembanding video biasa |
+| `output/tiktok/YYYY-MM-DD/` | video TikTok: `<judul>-<jam>.mp4` (fakta) dan `<judul>-keranjang-<jam>.mp4`, masing-masing dengan `.txt` |
 | `test-output/` | contoh render dari `npm run contoh` |
 
 `data/` dan `output/` bisa dipindah dengan `NUXT_DATA_DIR` dan `NUXT_OUTPUT_DIR` (lihat `.env.example`).
@@ -202,6 +360,20 @@ npm run typecheck    # cek tipe TypeScript (app + server)
 ```
 
 Contoh postingan halaman lain (`tests/fixtures/contoh-sumber-kucing.png`) hanya ada di laptop studio dan tidak ikut di repo. Tanpa file itu, tes yang memakainya dilewati.
+
+## Tampilan studio
+
+Tampilan studio dirapikan dengan aturan [unslop](https://github.com/heydamir/unslop) karya Damir Sokolovsky ([@heydamir](https://x.com/heydamir), CC BY 4.0). Arahnya meja redaksi malam: tinta hangat, teks warna kertas, dan satu stabilo kuning seperti kata yang disorot di post neotivee. Aturan yang dipakai, supaya tampilan baru tetap seragam:
+
+- **Kuning** hanya untuk kata yang disorot, satu aksi utama per layar, dan yang sedang dipilih. Angka urut, jumlah, dan meta pakai warna teks yang tenang.
+- **Huruf:** sentence case (tanpa label huruf kapital berspasi lebar), ketebalan 400–600, tanpa miring untuk penekanan, dan ukuran dari skala (12, 13, 14, 15, …), bukan setengah piksel.
+- **Jarak** kelipatan 4 px.
+- **Ikon** satu set: 16 px di tombol, 18 px di navigasi, garis 1,5. Tombol yang hanya berisi ikon punya tooltip (`v-tip`) dengan nama dan pintasannya.
+- **Tanpa** grain, glow, bayangan berwarna, gradien antarwarna, atau ungu "AI". Kalau sesuatu dibuat AI, cukup ditulis.
+- **Gerak:** hanya untuk hal yang sedang berjalan (menyimpan, merender). Saat ditekan, tombol mengecil sedikit.
+- **Judul tombol, label, dan judul halaman** tidak diakhiri titik, dan placeholder pendek tanpa elipsis.
+
+Isi post dan video (template, kartu fakta, font Montserrat tebal) tidak ikut aturan ini, karena itu konten, bukan tampilan studio.
 
 ## Catatan soal konten
 

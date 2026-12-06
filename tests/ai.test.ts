@@ -6,7 +6,7 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { loadImage } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AiHttpError, aiCopy, aiCopyWithFallback, aiErrorText, fallbackPlan, isPassingError, parseCopyJson, planAi } from '../server/utils/ai'
+import { AiHttpError, aiCopy, aiCopyWithFallback, aiErrorText, aiTranslate, fallbackPlan, isPassingError, parseCopyJson, parseTranslationJson, planAi, translationText } from '../server/utils/ai'
 import type { AiConfig, AiPlan } from '../server/utils/ai'
 import { defaultBrand, normalizeBrand } from '../shared/brand'
 import { fixture } from './helpers'
@@ -20,6 +20,20 @@ const ANSWER = {
   caption_en: 'This orange cat struck a pose the second it noticed the camera.\n\nDoes your cat love photos too? #cat',
   hashtags_en: ['#cat', '#cute'],
   label_en: 'cat',
+  category: 'hewan',
+}
+
+// a title pasted from a Chinese page, translated
+const TRANSLATION = {
+  source_lang: 'bahasa Mandarin',
+  headlines: ['Pasangan di China Gelar Pesta Nikah Bareng *200 Anjing Rescue* di Shelter', 'Gemes Banget! Nikahan di Shelter Ini Dihadiri *200 Anjing Rescue*'],
+  caption: 'Sepasang pengantin di China ngadain pesta nikah langsung di shelter, ditemani sekitar 200 anjing rescue.\n\nKamu mau nggak nikah bareng hewan kesayangan?',
+  hashtags: ['#pernikahanunik', '#anjing'],
+  label: 'unik',
+  headlines_en: ['Couple in China Holds Wedding Party With *200 Rescue Dogs* at a Shelter'],
+  caption_en: 'A couple in China held their wedding right at a shelter, with about 200 rescue dogs.\n\nWould you get married with your pets around?',
+  hashtags_en: ['#rescuedogs'],
+  label_en: 'unique',
   category: 'hewan',
 }
 
@@ -45,6 +59,9 @@ beforeAll(async () => {
         return reply(res, 200, {
           candidates: [{ content: { parts: [{ text: 'menimbang judul…', thought: true }, { text: JSON.stringify(ANSWER) }] }, finishReason: 'STOP' }],
         })
+      }
+      if (url === '/gemini/models/gemini-translate:generateContent') {
+        return reply(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify(TRANSLATION) }] }, finishReason: 'STOP' }] })
       }
       if (url === '/gemini/models/gemini-overloaded:generateContent') {
         return reply(res, 503, { error: { code: 503, message: 'The model is overloaded. Please try again later.', status: 'UNAVAILABLE' } })
@@ -138,6 +155,54 @@ describe('AI writer: Gemini', () => {
     const err = await aiCopy(source, defaultBrand(), null, plan({ model: 'gemini-badkey' })).catch(e => e)
     expect(err).toBeInstanceOf(AiHttpError)
     expect(aiErrorText(err)).toBe('kunci GEMINI_API_KEY tidak valid')
+  })
+})
+
+describe('AI translator (title and description pasted from another page)', () => {
+  const zh = '中国情侣在收容所举办婚礼，200只救助犬到场'
+
+  it('sends only the pasted text, with the translation rules, and reads the language it came from', async () => {
+    seen.length = 0
+    const t = await aiTranslate({ title: zh, description: '' }, defaultBrand(), plan({ model: 'gemini-translate' }), 'id')
+    const req = seen[0]!
+    expect(req.headers['x-goog-api-key']).toBe('test-gemini-key')
+    const sys: string = req.body.systemInstruction.parts[0].text
+    expect(sys).toContain('Ini terjemahan, bukan tulisan baru')
+    expect(sys).toContain('Judul pertama adalah terjemahan judul asli yang paling setia')
+    expect(sys).toContain('tidak baku') // the same casual Indonesian as the writer
+    expect(sys).toMatch(/tag temanmu/)
+    expect(sys).toContain('"source_lang": "Mandarin"') // the answer format for Gemini and NVIDIA
+    const parts = req.body.contents[0].parts
+    expect(parts).toHaveLength(1) // no picture: it is the text that is translated
+    expect(parts[0].text).toBe(`Judul asli:\n${zh}\n\nDeskripsi asli:\n(kosong)`)
+    expect(req.body.generationConfig.responseJsonSchema.required).toEqual(expect.arrayContaining(['source_lang', 'headlines', 'caption', 'headlines_en', 'caption_en']))
+
+    expect(t.from).toBe('Mandarin') // "bahasa Mandarin" said once
+    expect(t.copy.mode).toBe('ai')
+    expect(t.copy.lang).toBe('id')
+    expect(t.copy.headlines[0]).toContain('*200 Anjing Rescue*')
+    expect(t.copy.caption).toContain('200 anjing rescue')
+    expect(t.copy.hashtags).toEqual(['#neotivee', '#pernikahanunik', '#anjing'])
+    expect(t.copy.label).toBe('UNIK')
+    expect(t.copy.other?.lang).toBe('en')
+    expect(t.copy.other?.headlines[0]).toContain('Rescue Dogs')
+  })
+
+  it('puts English in front when that is the language asked for', async () => {
+    const t = await aiTranslate({ title: zh, description: '新娘说她们想和狗狗一起分享这一天。' }, defaultBrand(), plan({ model: 'gemini-translate' }), 'en')
+    expect(t.copy.lang).toBe('en')
+    expect(t.copy.headlines[0]).toContain('*200 Rescue Dogs*')
+    expect(t.copy.hashtags).toEqual(['#neotivee', '#rescuedogs'])
+    expect(t.copy.other?.lang).toBe('id')
+  })
+
+  it('reads a fenced answer, with or without the language', () => {
+    const { source_lang: _, ...noLang } = TRANSLATION
+    const p = parseTranslationJson(`<think>baca dulu</think>\n\`\`\`json\n${JSON.stringify(noLang)}\n\`\`\``)
+    expect(p.source_lang).toBe('')
+    expect(p.headlines[0]).toContain('200 Anjing Rescue')
+    expect(() => parseTranslationJson('{"source_lang": "Inggris"}')).toThrow(/kosong/)
+    expect(translationText('  Title  ', '')).toBe('Judul asli:\nTitle\n\nDeskripsi asli:\n(kosong)')
   })
 })
 

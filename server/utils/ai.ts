@@ -4,7 +4,8 @@
 //   - Gemini (Google): GEMINI_API_KEY, REST generateContent with a JSON schema
 //   - NVIDIA (build.nvidia.com): NVIDIA_API_KEY, the OpenAI-style chat completions API
 // All three get the same instructions, and their answers go through the same clean-up. Only the transport
-// differs. One call writes the copy twice: casual Indonesian and English (the editor switches with ID/EN).
+// differs (askAi). One call writes the copy twice: casual Indonesian and English (the editor switches with ID/EN).
+// The same transports write the TikTok video plans (videoAi.ts).
 // When the chosen model is busy or down, one more try goes to a fallback; after that the pipeline falls back
 // to the offline writer.
 import { existsSync, readFileSync } from 'node:fs'
@@ -148,6 +149,26 @@ export function aiSetupHint(choice: Brand['aiProvider']): string {
 
 // ---------- instructions ----------
 
+// The two voices, the same for writing from a source and for translating.
+const ID_VOICE = [
+  '- Bahasa santai dan tidak baku, seperti admin halaman viral yang ngobrol dengan pengikutnya. Pakai kata sehari-hari seperti nyari, bikin, banget, nggak, aja, udah, gemes, kece, ternyata, auto. Di caption boleh partikel seperti sih, deh, nih, lho, kok.',
+  '- Hindari kata yang kaku dan formal seperti mencari, sangat, tidak, merupakan, tersebut, adalah, sebuah. Tetap sopan dan mudah dibaca: tanpa singkatan alay (yg, bgt, gk) dan tanpa kata kasar.',
+  '- Jangan sisakan kalimat bahasa Inggris, kecuali nama atau istilah yang memang biasa dipakai orang Indonesia.',
+  '- headlines: 5 judul, 6 sampai 16 kata. Huruf kapital di awal setiap kata, kecuali kata tugas di, ke, dari, dan, yang, untuk, pada, dengan, atau. Tanpa titik di akhir. Contoh kata pembuka: "Gemes Banget!", "Auto Melongo!".',
+]
+const EN_VOICE = [
+  '- Bahasa Inggris yang natural dan catchy seperti judul viral yang ditulis penutur asli, bukan terjemahan kaku dari versi Indonesia.',
+  '- headlines_en: 5 judul, 6 sampai 14 kata, Title Case, tanpa titik di akhir.',
+]
+const idTags = (tags: string) => [
+  `- hashtags: 3 sampai 6 hashtag huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
+  '- label: satu kata kapital untuk label kategori di gambar, contoh KUCING, WISATA, INFO.',
+]
+const enTags = (tags: string) => [
+  `- hashtags_en: 3 sampai 6 hashtag bahasa Inggris huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
+  '- label_en: satu kata kapital bahasa Inggris, contoh CAT, TRAVEL, INFO.',
+]
+
 function systemPrompt(brand: Brand): string {
   const cats = CATEGORIES.map(c => c.id).join(', ')
   const tags = brand.hashtags.join(' ') || `#${brand.pageName}`
@@ -167,34 +188,67 @@ function systemPrompt(brand: Brand): string {
     '- Ajakan di caption berupa pertanyaan yang wajar. Jangan memancing interaksi seperti "tag temanmu", "ketik AMIN", atau "share kalau setuju" (Facebook menurunkan jangkauan post seperti itu).',
     '',
     'Versi bahasa Indonesia (headlines, caption, hashtags, label):',
-    '- Bahasa santai dan tidak baku, seperti admin halaman viral yang ngobrol dengan pengikutnya. Pakai kata sehari-hari seperti nyari, bikin, banget, nggak, aja, udah, gemes, kece, ternyata, auto. Di caption boleh partikel seperti sih, deh, nih, lho, kok.',
-    '- Hindari kata yang kaku dan formal seperti mencari, sangat, tidak, merupakan, tersebut, adalah, sebuah. Tetap sopan dan mudah dibaca: tanpa singkatan alay (yg, bgt, gk) dan tanpa kata kasar.',
-    '- Jangan sisakan kalimat bahasa Inggris, kecuali nama atau istilah yang memang biasa dipakai orang Indonesia.',
-    '- headlines: 5 judul, 6 sampai 16 kata. Huruf kapital di awal setiap kata, kecuali kata tugas di, ke, dari, dan, yang, untuk, pada, dengan, atau. Tanpa titik di akhir. Contoh kata pembuka: "Gemes Banget!", "Auto Melongo!".',
+    ...ID_VOICE,
     `- caption: 2 sampai 4 kalimat santai yang menjelaskan isi gambar, lalu satu pertanyaan ajakan berkomentar. ${emoji} Pisahkan paragraf dengan baris kosong. Jangan tulis hashtag di dalam caption.`,
-    `- hashtags: 3 sampai 6 hashtag huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
-    '- label: satu kata kapital untuk label kategori di gambar, contoh KUCING, WISATA, INFO.',
+    ...idTags(tags),
     '',
     'Versi bahasa Inggris (headlines_en, caption_en, hashtags_en, label_en):',
-    '- Bahasa Inggris yang natural dan catchy seperti judul viral yang ditulis penutur asli, bukan terjemahan kaku dari versi Indonesia.',
-    '- headlines_en: 5 judul, 6 sampai 14 kata, Title Case, tanpa titik di akhir.',
+    ...EN_VOICE,
     `- caption_en: 2 sampai 4 kalimat santai, lalu satu pertanyaan ajakan berkomentar. ${emoji} Tanpa hashtag di dalam caption.`,
-    `- hashtags_en: 3 sampai 6 hashtag bahasa Inggris huruf kecil tanpa spasi, selalu termasuk ${tags}.`,
-    '- label_en: satu kata kapital bahasa Inggris, contoh CAT, TRAVEL, INFO.',
+    ...enTags(tags),
     '',
     `category: salah satu dari ${cats}.`,
   ].join('\n')
 }
 
-/** Gemini and NVIDIA models get the answer format spelled out (Claude gets it as a schema through the SDK). */
-function jsonFormat(): string {
+/** Instructions for a title and description pasted from another page: a faithful translation, written to be read. */
+export function translatePrompt(brand: Brand): string {
+  const cats = CATEGORIES.map(c => c.id).join(', ')
+  const tags = brand.hashtags.join(' ') || `#${brand.pageName}`
+  const emoji = brand.emoji ? 'Boleh 1 sampai 3 emoji.' : 'Tanpa emoji.'
   return [
+    `Kamu penerjemah dan penulis judul untuk halaman Facebook "${brand.pageName}" (${brand.pageUrl}), halaman berita ringan, viral, dan info unik.`,
+    'Kamu menerima judul dan deskripsi postingan dari halaman lain, dalam bahasa apa saja. Terjemahkan jadi judul untuk dicetak di atas gambar dan caption postingan, dua kali: dalam bahasa Indonesia dan dalam bahasa Inggris.',
     '',
-    'Jawab HANYA dengan satu objek JSON, tanpa teks lain dan tanpa ```, dengan kunci persis seperti ini:',
-    '{"headlines": ["judul 1", "judul 2", "judul 3", "judul 4", "judul 5"], "caption": "…", "hashtags": ["#…"], "label": "…", '
-    + '"headlines_en": ["title 1", "title 2", "title 3", "title 4", "title 5"], "caption_en": "…", "hashtags_en": ["#…"], "label_en": "…", "category": "…"}',
+    'Terjemahan (berlaku untuk kedua bahasa):',
+    '- Ini terjemahan, bukan tulisan baru. Semua fakta, angka, nama, tempat, waktu, dan urutan cerita di teks asli tetap ada. Jangan menambah fakta, angka, nama, atau klaim yang tidak ada di teks asli, dan jangan membuang informasi penting.',
+    '- Terjemahkan maknanya, bukan kata per kata: susun kalimatnya supaya terdengar seperti ditulis langsung dalam bahasa itu, enak dibaca, dan menarik.',
+    '- Nama orang, hewan, tempat, dan merek ditulis seperti aslinya; yang aslinya bukan huruf Latin ditulis dalam huruf Latin.',
+    '- Buang hashtag, tautan, sapaan untuk pengikut halaman asal, dan ajakan like, follow, share, atau subscribe dari teks asli.',
+    '- Jangan bilang sesuatu viral, heboh, atau ramai dibicarakan kalau teks aslinya tidak bilang begitu. Jangan menebak jenis kelamin hewan atau orang yang tidak disebutkan (di bahasa Inggris pakai namanya, "it", atau "they").',
+    '- Kalau teks asli sudah dalam bahasa tujuan, tetap tulis ulang sesuai gaya di bawah.',
+    '',
+    'Judul (headlines dan headlines_en):',
+    '- Judul pertama adalah terjemahan judul asli yang paling setia, dibuat menarik. Empat berikutnya variasi gaya dengan isi yang sama: dengan kata pembuka singkat, dengan reaksi di akhir, susunan dibalik, dan versi paling ringkas.',
+    '- Kalau judul asli kosong, ambil judul dari inti deskripsi.',
+    '- Judul menarik dan bikin penasaran, tapi tidak menyesatkan dan tidak clickbait palsu.',
+    '- Tandai 1 atau 2 frasa terpenting di tiap judul dengan bintang, contoh: *288 Meter*.',
+    '',
+    'Caption (caption dan caption_en):',
+    '- Terjemahan lengkap deskripsi asli, dalam paragraf pendek yang dipisahkan baris kosong. Kalau deskripsi asli kosong, tulis 2 sampai 3 kalimat dari judulnya saja, tanpa menambah fakta.',
+    `- Kalau teks asli belum punya ajakan, tutup dengan satu pertanyaan wajar yang mengajak berkomentar. Jangan memancing interaksi seperti "tag temanmu", "ketik AMIN", atau "share kalau setuju". ${emoji}`,
+    '- Jangan tulis hashtag di dalam caption.',
+    '',
+    'Versi bahasa Indonesia (headlines, caption, hashtags, label):',
+    ...ID_VOICE,
+    ...idTags(tags),
+    '',
+    'Versi bahasa Inggris (headlines_en, caption_en, hashtags_en, label_en):',
+    ...EN_VOICE,
+    ...enTags(tags),
+    '',
+    `category: salah satu dari ${cats}.`,
+    'source_lang: nama bahasa teks asli, dalam bahasa Indonesia, contoh: Inggris, Mandarin, Korea, Jepang, Spanyol, Indonesia.',
   ].join('\n')
 }
+
+/** Gemini and NVIDIA models get the answer format spelled out (Claude gets it as a schema through the SDK). */
+export function jsonFormat(example: string): string {
+  return ['', 'Jawab HANYA dengan satu objek JSON, tanpa teks lain dan tanpa ```, dengan kunci persis seperti ini:', example].join('\n')
+}
+
+const COPY_EXAMPLE = '{"headlines": ["judul 1", "judul 2", "judul 3", "judul 4", "judul 5"], "caption": "…", "hashtags": ["#…"], "label": "…", '
+  + '"headlines_en": ["title 1", "title 2", "title 3", "title 4", "title 5"], "caption_en": "…", "hashtags_en": ["#…"], "label_en": "…", "category": "…"}'
 
 function userText(source: Pick<PostSource, 'ocr' | 'text'>): string {
   return [
@@ -221,10 +275,26 @@ const COPY_JSON_SCHEMA = {
   required: ['headlines', 'caption', 'hashtags', 'label', 'headlines_en', 'caption_en', 'hashtags_en', 'label_en', 'category'],
 }
 
+// A translation answers with the same copy plus the language it read.
+const TranslationSchema = CopySchema.extend({ source_lang: z.string() })
+
+const TRANSLATION_JSON_SCHEMA = {
+  ...COPY_JSON_SCHEMA,
+  properties: { source_lang: { type: 'string' }, ...COPY_JSON_SCHEMA.properties },
+  required: ['source_lang', ...COPY_JSON_SCHEMA.required],
+}
+
+const TRANSLATION_EXAMPLE = `{"source_lang": "Mandarin", ${COPY_EXAMPLE.slice(1)}`
+
+/** The pasted title and description as the model reads them; an empty one says so. */
+export function translationText(title: string, description: string): string {
+  return [`Judul asli:\n${title.trim() || '(kosong)'}`, `Deskripsi asli:\n${description.trim() || '(kosong)'}`].join('\n\n')
+}
+
 // ---------- answers ----------
 
-/** Reads the JSON object out of a model's answer: drops <think> blocks and ``` fences, tolerates text around it. */
-export function parseCopyJson(text: string): RawCopy {
+/** The JSON object in a model's answer: drops <think> blocks and ``` fences, tolerates text around it. */
+export function extractJson(text: string): Record<string, unknown> {
   let t = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
   const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)
   if (fence?.[1]) t = fence[1]
@@ -237,11 +307,21 @@ export function parseCopyJson(text: string): RawCopy {
   } catch {
     throw new Error('JSON dari AI rusak')
   }
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const list = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []).map(x => String(x ?? '').trim()).filter(Boolean)
-  const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-  // "#a #b" as one string is common too
-  const tags = (v: unknown) => list(v).flatMap(s => s.split(/[\s,]+/)).filter(Boolean)
+  return (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+}
+
+/** Loose readers for answers: a list may come as one string, text may be missing. */
+export const jsonList = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []).map(x => String(x ?? '').trim()).filter(Boolean)
+export const jsonStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+// "#a #b" as one string is common too
+export const jsonTags = (v: unknown): string[] => jsonList(v).flatMap(s => s.split(/[\s,]+/)).filter(Boolean)
+
+/** Reads the copy out of a model's answer. */
+export function parseCopyJson(text: string): RawCopy {
+  const o = extractJson(text)
+  const list = jsonList
+  const str = jsonStr
+  const tags = jsonTags
   const out: RawCopy = {
     headlines: list(o.headlines),
     caption: str(o.caption),
@@ -332,7 +412,7 @@ function getClient(): Anthropic {
   return client
 }
 
-async function writeWithClaude(plan: AiPlan, system: string, user: string, jpeg: Buffer | null): Promise<RawCopy> {
+async function askClaude<S extends z.ZodType>(plan: AiPlan, system: string, user: string, jpeg: Buffer | null, schema: S): Promise<z.infer<S>> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = []
   if (jpeg) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } })
   content.push({ type: 'text', text: user })
@@ -341,13 +421,13 @@ async function writeWithClaude(plan: AiPlan, system: string, user: string, jpeg:
     max_tokens: 16000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: plan.effort, format: betaZodOutputFormat(CopySchema) },
+    output_config: { effort: plan.effort, format: betaZodOutputFormat(schema) },
     system,
     messages: [{ role: 'user', content }],
   })
   if (res.stop_reason === 'refusal') throw new Error('Claude menolak permintaan ini.')
-  const out = res.parsed_output
-  if (!out || !out.headlines.length) throw new Error('Jawaban AI kosong.')
+  const out = res.parsed_output as z.infer<S> | null | undefined
+  if (out === null || out === undefined) throw new Error('Jawaban AI kosong.')
   return out
 }
 
@@ -356,7 +436,7 @@ interface GeminiResponse {
   promptFeedback?: { blockReason?: string }
 }
 
-async function writeWithGemini(plan: AiPlan, system: string, user: string, jpeg: Buffer | null): Promise<RawCopy> {
+async function askGemini(plan: AiPlan, system: string, user: string, jpeg: Buffer | null, jsonSchema: Record<string, unknown>): Promise<string> {
   const model = plan.model.replace(/^models\//, '')
   if (!/^[\w.-]+$/.test(model)) throw new Error(`nama model Gemini tidak valid: ${model}`)
   const parts: Record<string, unknown>[] = []
@@ -369,13 +449,36 @@ async function writeWithGemini(plan: AiPlan, system: string, user: string, jpeg:
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts }],
     // thinking tokens count toward maxOutputTokens, so leave room
-    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: COPY_JSON_SCHEMA, maxOutputTokens: 16384, ...thinking },
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: jsonSchema, maxOutputTokens: 16384, ...thinking },
   }, 90_000) as GeminiResponse
   if (data.promptFeedback?.blockReason) throw new Error(`Gemini menolak permintaan ini (${data.promptFeedback.blockReason})`)
   const cand = data.candidates?.[0]
   const text = (cand?.content?.parts ?? []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('')
   if (!text.trim()) throw new Error(`Gemini tidak memberi jawaban${cand?.finishReason ? ` (${cand.finishReason})` : ''}`)
-  return parseCopyJson(text)
+  return text
+}
+
+/** Gemini is the connected service that can listen: its default (fast) model, when GEMINI_API_KEY is there. */
+export function geminiAudioPlan(cfg: AiConfig, ready: (p: AiProvider) => boolean = providerReady): AiPlan | null {
+  if (!ready('gemini')) return null
+  return { provider: 'gemini', model: cfg.geminiModel || defaultModels(cfg).gemini, effort: 'low', baseUrl: cfg.geminiBaseUrl.replace(/\/+$/, '') }
+}
+
+/** Gemini hears an audio file and answers in JSON (a transcript). */
+export async function askGeminiAudio(plan: AiPlan, system: string, user: string, audio: Buffer, mime: string, jsonSchema: Record<string, unknown>): Promise<string> {
+  const model = plan.model.replace(/^models\//, '')
+  if (!/^[\w.-]+$/.test(model)) throw new Error(`nama model Gemini tidak valid: ${model}`)
+  const thinking = /^gemini-3(\.\d+)?-flash$/.test(model) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}
+  const data = await postJson('gemini', `${plan.baseUrl}/models/${model}:generateContent`, { 'x-goog-api-key': geminiKey() }, {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: audio.toString('base64') } }, { text: user }] }],
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: jsonSchema, maxOutputTokens: 16384, ...thinking },
+  }, 120_000) as GeminiResponse
+  if (data.promptFeedback?.blockReason) throw new Error(`Gemini menolak permintaan ini (${data.promptFeedback.blockReason})`)
+  const cand = data.candidates?.[0]
+  const text = (cand?.content?.parts ?? []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('')
+  if (!text.trim()) throw new Error(`Gemini tidak memberi jawaban${cand?.finishReason ? ` (${cand.finishReason})` : ''}`)
+  return text
 }
 
 /**
@@ -394,7 +497,7 @@ interface ChatResponse {
   choices?: { message?: { content?: string | { text?: string }[] | null }; finish_reason?: string }[]
 }
 
-async function writeWithNvidia(plan: AiPlan, system: string, user: string, jpeg: Buffer | null): Promise<RawCopy> {
+async function askNvidia(plan: AiPlan, system: string, user: string, jpeg: Buffer | null): Promise<string> {
   const tune = NVIDIA_TUNING[plan.model] ?? {}
   const ask = async (withImage: boolean) => {
     const content = withImage && jpeg
@@ -421,7 +524,7 @@ async function writeWithNvidia(plan: AiPlan, system: string, user: string, jpeg:
   const c = choice?.message?.content
   const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map(p => p?.text ?? '').join('') : ''
   if (!text.trim()) throw new Error(`model tidak memberi jawaban${choice?.finish_reason ? ` (${choice.finish_reason})` : ''}`)
-  return parseCopyJson(text)
+  return text
 }
 
 /** The picture as a JPEG for the AI: smaller for NVIDIA, whose inline image limits are not documented. */
@@ -435,14 +538,65 @@ async function jpegFor(img: Image, maxSide: number, quality: number): Promise<Bu
 
 // ---------- entry points ----------
 
+/** One request to a service: instructions, the user's text, an optional picture, and the shape of the answer. */
+export interface AiAsk<S extends z.ZodType> {
+  system: string
+  user: string
+  img: Image | null
+  schema: S // Claude reads the answer into this through the SDK
+  jsonSchema: Record<string, unknown> // Gemini's responseJsonSchema (type, properties, items, required, enum only)
+  example: string // the answer format spelled out for Gemini and NVIDIA
+  parse: (text: string) => z.infer<S> // reads a Gemini or NVIDIA answer
+}
+
+/** Ask the planned service; the transport differs, the instructions and the answer's shape do not. */
+export async function askAi<S extends z.ZodType>(plan: AiPlan, ask: AiAsk<S>): Promise<z.infer<S>> {
+  if (plan.provider === 'claude') return askClaude(plan, ask.system, ask.user, ask.img ? await jpegFor(ask.img, 1280, 88) : null, ask.schema)
+  const system = ask.system + jsonFormat(ask.example)
+  if (plan.provider === 'gemini') return ask.parse(await askGemini(plan, system, ask.user, ask.img ? await jpegFor(ask.img, 1280, 85) : null, ask.jsonSchema))
+  return ask.parse(await askNvidia(plan, system, ask.user, ask.img ? await jpegFor(ask.img, 896, 80) : null))
+}
+
 export async function aiCopy(source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan, lang: CopyLang = brand.copyLang): Promise<CopyResult> {
-  const system = systemPrompt(brand)
-  const user = userText(source)
-  let raw: RawCopy
-  if (plan.provider === 'claude') raw = await writeWithClaude(plan, system, user, img ? await jpegFor(img, 1280, 88) : null)
-  else if (plan.provider === 'gemini') raw = await writeWithGemini(plan, system + jsonFormat(), user, img ? await jpegFor(img, 1280, 85) : null)
-  else raw = await writeWithNvidia(plan, system + jsonFormat(), user, img ? await jpegFor(img, 896, 80) : null)
+  const raw = await askAi(plan, {
+    system: systemPrompt(brand),
+    user: userText(source),
+    img,
+    schema: CopySchema,
+    jsonSchema: COPY_JSON_SCHEMA,
+    example: COPY_EXAMPLE,
+    parse: parseCopyJson,
+  })
+  if (!raw.headlines.length) throw new Error('Jawaban AI kosong.')
   return finishCopy(raw, brand, lang)
+}
+
+/** Reads a translation out of a model's answer: the copy, and the language of the original. */
+export function parseTranslationJson(text: string): RawCopy & { source_lang: string } {
+  return { ...parseCopyJson(text), source_lang: jsonStr(extractJson(text).source_lang) }
+}
+
+export interface Translation {
+  copy: CopyResult
+  from: string // the original's language, in Indonesian ("Mandarin"); '' when the model did not say
+}
+
+/**
+ * A title and description from another page, in any language, translated into the post's copy: headline
+ * options (the first one closest to the original title) and caption, in both languages with `lang` in front.
+ */
+export async function aiTranslate(input: { title: string; description: string }, brand: Brand, plan: AiPlan, lang: CopyLang): Promise<Translation> {
+  const raw = await askAi(plan, {
+    system: translatePrompt(brand),
+    user: translationText(input.title, input.description),
+    img: null,
+    schema: TranslationSchema,
+    jsonSchema: TRANSLATION_JSON_SCHEMA,
+    example: TRANSLATION_EXAMPLE,
+    parse: parseTranslationJson,
+  })
+  if (!raw.headlines.length) throw new Error('Jawaban AI kosong.')
+  return { copy: finishCopy(raw, brand, lang), from: raw.source_lang.trim().replace(/^bahasa\s+/i, '').slice(0, 30) }
 }
 
 /** A failure worth one more try on another model: busy, rate-limited, timed out, or a server error. */
@@ -467,21 +621,29 @@ export interface AiWrite {
   firstError?: string // why the first choice did not
 }
 
-/** aiCopy with one more try on a fallback model when the chosen one is busy or down. */
-export async function aiCopyWithFallback(
-  source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan, cfg: AiConfig, lang: CopyLang = brand.copyLang,
-): Promise<AiWrite> {
+/** Any AI call with one more try on a fallback model when the chosen one is busy or down. */
+export async function withFallback<T>(
+  plan: AiPlan, brand: Brand, cfg: AiConfig, run: (p: AiPlan) => Promise<T>, ready: (p: AiProvider) => boolean = providerReady,
+): Promise<{ value: T; plan: AiPlan; firstError?: string }> {
   try {
-    return { copy: await aiCopy(source, brand, img, plan, lang), plan }
+    return { value: await run(plan), plan }
   } catch (err) {
-    const next = isPassingError(err) ? fallbackPlan(plan, brand, cfg) : null
+    const next = isPassingError(err) ? fallbackPlan(plan, brand, cfg, ready) : null
     if (!next) throw err
     try {
-      return { copy: await aiCopy(source, brand, img, next, lang), plan: next, firstError: aiErrorText(err) }
+      return { value: await run(next), plan: next, firstError: aiErrorText(err) }
     } catch (err2) {
       throw new Error(`${aiErrorText(err)}; cadangan ${providerLabel(next.provider)} (${next.model}) juga gagal: ${aiErrorText(err2)}`)
     }
   }
+}
+
+/** aiCopy with one more try on a fallback model when the chosen one is busy or down. */
+export async function aiCopyWithFallback(
+  source: Pick<PostSource, 'ocr' | 'text'>, brand: Brand, img: Image | null, plan: AiPlan, cfg: AiConfig, lang: CopyLang = brand.copyLang,
+): Promise<AiWrite> {
+  const w = await withFallback(plan, brand, cfg, p => aiCopy(source, brand, img, p, lang))
+  return { copy: w.value, plan: w.plan, ...(w.firstError ? { firstError: w.firstError } : {}) }
 }
 
 /** A short reason for the notes when the AI call fails. */

@@ -23,23 +23,22 @@ summary {
   list-style: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 15px 18px 13px;
+  gap: 12px;
+  padding: 16px 20px;
   cursor: pointer;
   user-select: none;
 }
 summary::-webkit-details-marker {
   display: none;
 }
+/* the step number stays quiet; the yellow is for the primary action and the selection */
 .num {
-  font-size: 10.5px;
-  color: var(--hl);
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  color: var(--muted);
 }
 .t {
-  font: 500 10.5px/1 var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font: 500 14px/20px var(--ui);
+  letter-spacing: 0;
   color: var(--paper);
 }
 .rule {

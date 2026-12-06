@@ -6,9 +6,19 @@ const { importFile, importLink, sendToBatch, sourceHint } = useImporter()
 const { load } = useBrand()
 const { refresh } = useStudioStatus()
 const toast = useToasts()
+const { width: railWidth, toggle: toggleRail } = useRail()
+
+// Ctrl+\ opens or closes the side navigation, on every page
+function onRailKey(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '\\' || e.code === 'Backslash')) {
+    e.preventDefault()
+    toggleRail()
+  }
+}
 
 const isHome = computed(() => route.path === '/')
-const isEditor = computed(() => route.path.startsWith('/post/'))
+// the editors (a post, a post's videos) fill the window exactly; their columns scroll on their own
+const isEditor = computed(() => route.path.startsWith('/post/') || /^\/video\/[^/]+/.test(route.path))
 const dragOver = ref(false)
 let depth = 0
 
@@ -38,9 +48,12 @@ function onPaste(e: ClipboardEvent) {
 }
 
 const carriesFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].some(t => t === 'Files' || t === 'text/uri-list')
+// pages with drop zones of their own (footage in the video editor, the filming session, results files): the
+// full-page "drop to import" cover would hide them
+const ownDrops = computed(() => route.path.startsWith('/video/') || route.path === '/afiliasi')
 
 function onDragEnter(e: DragEvent) {
-  if (!carriesFiles(e)) return
+  if (!carriesFiles(e) || ownDrops.value) return
   depth++
   dragOver.value = true
 }
@@ -48,15 +61,17 @@ function onDragOver(e: DragEvent) {
   if (carriesFiles(e)) e.preventDefault()
 }
 function onDragLeave(e: DragEvent) {
-  if (!carriesFiles(e)) return
+  if (!carriesFiles(e) || ownDrops.value) return
   depth = Math.max(0, depth - 1)
   if (!depth) dragOver.value = false
 }
 async function onDrop(e: DragEvent) {
   if (!carriesFiles(e)) return
-  e.preventDefault()
   depth = 0
   dragOver.value = false
+  // a drop zone on the page took it
+  if (e.defaultPrevented) return
+  e.preventDefault()
   const files = [...(e.dataTransfer?.files ?? [])].filter(f => f.type.startsWith('image/'))
   if (files.length > 1 || (files.length && route.path === '/batch')) return sendToBatch(files)
   if (files.length === 1) return importFile(files[0] as File, { kind: 'upload', ...sourceHint.value })
@@ -65,11 +80,12 @@ async function onDrop(e: DragEvent) {
     .map(s => s.trim())
     .find(s => /^https?:\/\//i.test(s))
   if (uri) return importLink(uri)
-  toast.err('Yang dilepas bukan gambar atau link.')
+  if (!ownDrops.value) toast.err('Yang dilepas bukan gambar atau link.')
 }
 
 onMounted(() => {
   window.addEventListener('paste', onPaste)
+  window.addEventListener('keydown', onRailKey)
   window.addEventListener('dragenter', onDragEnter)
   window.addEventListener('dragover', onDragOver)
   window.addEventListener('dragleave', onDragLeave)
@@ -79,6 +95,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener('paste', onPaste)
+  window.removeEventListener('keydown', onRailKey)
   window.removeEventListener('dragenter', onDragEnter)
   window.removeEventListener('dragover', onDragOver)
   window.removeEventListener('dragleave', onDragLeave)
@@ -87,7 +104,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="shell">
+  <div class="shell" :style="{ '--rail': railWidth }">
     <AppRail />
     <div class="main" :class="{ editor: isEditor }">
       <header v-if="!isHome" class="topbar">

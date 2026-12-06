@@ -12,9 +12,11 @@ export interface PhotoLayer {
   zoom?: number // override the post's zoom
   radius?: number
   shade?: number // 0..1 black over the picture
+  border?: Stroke // a ring around the frame (free editing)
 }
 
 export interface Shadow { color: string; blur: number; y: number }
+export interface Stroke { width: number; color: string }
 
 export interface FillLayer {
   kind: 'fill'
@@ -23,6 +25,19 @@ export interface FillLayer {
   radius?: number
   alpha?: number
   shadow?: Shadow // soft shadow under the box, for a card floating over the photo
+  ellipse?: boolean // an oval (a circle in a square) instead of a box (free editing)
+  stroke?: Stroke // outline (free editing)
+}
+
+/** A picture added in the editor (media id), cropped to its frame the way the photo is. */
+export interface ImageLayer {
+  kind: 'image'
+  rect: Rect
+  src: string
+  focus?: { x: number; y: number } // 0..1 inside the picture
+  zoom?: number
+  radius?: number
+  border?: Stroke
 }
 
 /** A filled polygon: slanted panels and bands. */
@@ -78,7 +93,7 @@ export interface VLabelLayer {
 
 export interface LogoLayer { kind: 'logo'; x: number; y: number; h: number; anchor: Anchor }
 
-export type Layer = PhotoLayer | FillLayer | ShapeLayer | GradientLayer | DotsLayer | LineLayer | TextLayer | LabelLayer | VLabelLayer | LogoLayer
+export type Layer = PhotoLayer | FillLayer | ShapeLayer | GradientLayer | DotsLayer | LineLayer | TextLayer | LabelLayer | VLabelLayer | LogoLayer | ImageLayer
 
 /** Top-left corner of a w×h box whose `anchor` point sits at (x, y). */
 export function anchorBox(x: number, y: number, w: number, h: number, anchor: Anchor): { x: number; y: number } {

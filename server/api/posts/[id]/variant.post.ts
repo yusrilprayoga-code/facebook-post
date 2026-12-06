@@ -30,7 +30,8 @@ export default defineEventHandler(async (event) => {
       templateId = plan.templateId
       knobs = plan.knobs
     }
-    const next: PostDoc = { ...post, templateId, knobs, updatedAt: new Date().toISOString() }
+    // another template or variation is another look: free editing starts over from it
+    const next: PostDoc = { ...post, templateId, knobs, design: null, updatedAt: new Date().toISOString() }
     posts[i] = next
     await writePosts(posts)
     return next

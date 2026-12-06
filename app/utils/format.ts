@@ -41,6 +41,20 @@ export function sourceLabel(post: PostDoc): string {
   return post.source.author || hostOf(post.source.url) || 'link'
 }
 
+const NUM = new Intl.NumberFormat('id-ID')
+const COMPACT = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 })
+const RUPIAH = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
+
+/** 12.345 · '–' for unknown */
+export const fmtNum = (n: number | null | undefined) => (n === null || n === undefined ? '–' : NUM.format(Math.round(n)))
+/** 12,3 rb · 1,2 jt */
+export const fmtCompact = (n: number | null | undefined) => (n === null || n === undefined ? '–' : COMPACT.format(n))
+/** Rp 12.500 */
+export const fmtRupiah = (n: number | null | undefined) => (n === null || n === undefined ? '–' : RUPIAH.format(n))
+
+/** "28 Nov" from YYYY-MM-DD */
+export const fmtDay = (d: string, year = false) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }) : '')
+
 /** Error text from a failed $fetch (the server sends Indonesian messages). */
 export function apiError(err: unknown): string {
   const e = err as { data?: { message?: string; statusMessage?: string }; statusMessage?: string; message?: string } | null

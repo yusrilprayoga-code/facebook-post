@@ -60,11 +60,11 @@ const title = computed(() => plainHeadline(props.post) || '(belum ada judul)')
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  margin: 9px 0 6px;
-  font-weight: 640;
-  font-size: 14.5px;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  margin: 8px 0 4px;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
   text-decoration: none;
   color: var(--paper);
 }
@@ -75,7 +75,7 @@ const title = computed(() => plainHeadline(props.post) || '(belum ada judul)')
 }
 .when {
   margin: 0;
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.1em;
 }
 </style>

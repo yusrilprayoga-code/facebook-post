@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <header class="intro rise">
         <p class="slug slug-rule">Kirim ke Studio · untuk postingan Facebook</p>
-        <h1 class="display">Dari Facebook,<br><mark>satu klik.</mark></h1>
+        <h1 class="display">Dari Facebook,<br><mark>satu klik</mark></h1>
         <p class="page-sub">
           Facebook tidak memberikan fotonya ke studio, karena studio tidak login. Tombol ini berjalan di browser kamu
           sendiri yang sudah login: ia mengambil foto yang sedang tampil, caption, dan link postingannya, lalu
@@ -139,8 +139,8 @@ onBeforeUnmount(() => {
   padding-top: 40px;
 }
 .intro h1 {
-  font-size: clamp(42px, 5.6vw, 78px);
-  margin: 22px 0 0;
+  font-size: clamp(36px, 4vw, 56px);
+  margin: 24px 0 0;
 }
 .intro h1 mark {
   padding: 0 0.08em;
@@ -157,7 +157,6 @@ onBeforeUnmount(() => {
 }
 .src {
   color: var(--muted);
-  letter-spacing: 0.06em;
   text-transform: none;
 }
 .desk {
@@ -190,7 +189,7 @@ onBeforeUnmount(() => {
   line-height: 1.7;
 }
 .side h1 {
-  font-size: clamp(36px, 4.2vw, 60px);
+  font-size: clamp(32px, 3.4vw, 48px);
   margin: 4px 0 0;
 }
 .side h1 mark {
@@ -207,8 +206,6 @@ onBeforeUnmount(() => {
 }
 .status .mono {
   font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .status .row {

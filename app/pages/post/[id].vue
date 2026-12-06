@@ -5,9 +5,10 @@
 import type { ExportResult } from '~~/shared/api'
 import { normalizeTag } from '~~/shared/brand'
 import { fullCaption } from '~~/shared/copy'
-import { LANGS, postLang } from '~~/shared/copy/lang'
+import { LANGS, langName, postLang } from '~~/shared/copy/lang'
 import { exportBaseName } from '~~/shared/files'
 import { FONT_FAMILIES, WEIGHT_NAMES, fontWeights, nearestWeight } from '~~/shared/fonts'
+import { designImages } from '~~/shared/render/draw'
 import type { RenderAssets } from '~~/shared/render/draw'
 import { fitKnobs } from '~~/shared/rotation'
 import { TEMPLATES, getTemplate } from '~~/shared/templates'
@@ -61,12 +62,10 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => [post.value?.photo?.mediaId, brand.value?.logo.mediaId, brand.value?.logo.mode],
-  async () => {
-    if (post.value && brand.value) assets.value = await assetsFor(post.value, brand.value)
-  },
-)
+async function reloadAssets() {
+  if (post.value && brand.value) assets.value = await assetsFor(post.value, brand.value)
+}
+watch(() => [post.value?.photo?.mediaId, brand.value?.logo.mediaId, brand.value?.logo.mode, post.value ? designImages(post.value).join(',') : ''], reloadAssets)
 
 useHead(() => ({ title: post.value ? `${plainHeadline(post.value).slice(0, 48) || 'Editor'} · Studio Post` : 'Editor · Studio Post' }))
 
@@ -117,6 +116,28 @@ function onUnload() {
 
 onBeforeRouteLeave(() => flushSave())
 
+// ---------- free editing ("Edit bebas") ----------
+
+const design = createDesignEditor({
+  post,
+  brand,
+  assets,
+  save: d => queue({ design: d }),
+  // text bound to the post, typed on the canvas, goes to the post's own field
+  setBound: (bind, text) => {
+    if (bind === 'headline') headline.value = text
+    else setField(bind, text)
+  },
+  reloadAssets,
+})
+provide(DESIGN_EDITOR, design)
+watch(() => post.value?.id, () => design.stop())
+
+function backToTemplate() {
+  if (!window.confirm('Kembali ke template? Editan bebas di gambar ini dihapus.')) return
+  design.reset()
+}
+
 // ---------- headline ----------
 
 const headline = computed({
@@ -151,10 +172,31 @@ const weights = computed(() => (post.value ? fontWeights(post.value.text.font) :
 
 function setText(patch: Partial<TextStyle>) {
   if (!post.value) return
-  const next = { ...post.value.text, ...patch }
+  const before = post.value.text
+  const next = { ...before, ...patch }
   next.weight = nearestWeight(next.font, next.weight)
   post.value.text = next
   queue({ text: next })
+  // in free editing the headline is a layer of its own: it takes the same letters
+  const d = post.value.design
+  if (!d) return
+  for (const l of d.layers) {
+    if (l.kind !== 'text' || l.bind !== 'headline') continue
+    const k = (next.scale || 1) / (before.scale || 1)
+    design.update(l.id, x => (x.kind === 'text'
+      ? {
+          ...x,
+          style: {
+            ...x.style,
+            font: next.font,
+            weight: nearestWeight(next.font, next.weight),
+            uppercase: next.uppercase ?? x.style.uppercase,
+            maxSize: x.style.maxSize * k,
+            minSize: x.style.minSize * k,
+          },
+        }
+      : x))
+  }
 }
 
 function setKnobs(patch: Partial<VariantKnobs>) {
@@ -228,13 +270,16 @@ const strip = computed(() => {
   return TEMPLATES.map(t => ({
     t,
     on: brand.value?.templates[t.id]?.enabled !== false,
-    doc: { ...p, templateId: t.id, knobs: t.id === p.templateId ? p.knobs : fitKnobs(t.id, p.knobs, p.seed) },
+    // the strip shows the templates themselves, not the free edit
+    doc: { ...p, design: null, templateId: t.id, knobs: t.id === p.templateId ? p.knobs : fitKnobs(t.id, p.knobs, p.seed) },
   }))
 })
 
 async function variant(mode: 'next' | 'knobs' | 'template', templateId?: string) {
   if (!post.value || busy.variant) return
   if (mode === 'template' && templateId === post.value.templateId) return
+  if (post.value.design && !window.confirm('Ganti tampilan? Editan bebas di gambar ini dihapus dan gambar memakai template lagi.')) return
+  design.stop()
   await flushSave()
   busy.variant = mode === 'template' ? (templateId as string) : mode
   try {
@@ -284,6 +329,48 @@ async function setLang(l: CopyLang) {
   try {
     post.value = await $fetch<PostDoc>(`/api/posts/${p.id}/lang`, { method: 'POST', body: { lang: l } })
     if (!ready) toast.ok(l === 'id' ? 'Judul & caption ditulis dalam bahasa Indonesia santai.' : 'Judul & caption ditulis dalam bahasa Inggris.')
+  } catch (err) {
+    toast.err(apiError(err))
+  } finally {
+    busy.copy = ''
+  }
+}
+
+// ---------- translating a title and description pasted from another page ----------
+
+const tr = reactive({ title: '', description: '', lang: 'id' as CopyLang, info: '' })
+
+// another post: empty boxes, in the language that post is in
+watch(
+  () => post.value?.id,
+  () => {
+    tr.title = ''
+    tr.description = ''
+    tr.info = ''
+    tr.lang = post.value ? postLang(post.value) : 'id'
+  },
+)
+
+const trFilled = computed(() => !!(tr.title.trim() || tr.description.trim()))
+const sourceText = computed(() => [post.value?.source.text, post.value?.source.ocr].map(s => s?.trim()).filter(Boolean).join('\n\n'))
+
+async function translate() {
+  const p = post.value
+  if (!p || busy.copy || !trFilled.value) return
+  if (!aiReady.value) {
+    toast.err('Terjemahan butuh AI: nyalakan dulu di Pengaturan → Penulis AI.')
+    return
+  }
+  await flushSave()
+  busy.copy = 'translate'
+  try {
+    const r = await $fetch<{ post: PostDoc; from: string; by: string }>(`/api/posts/${p.id}/translate`, {
+      method: 'POST',
+      body: { title: tr.title, description: tr.description, lang: tr.lang },
+    })
+    post.value = r.post
+    tr.info = `${r.from ? `Dari bahasa ${r.from}` : 'Diterjemahkan'} · ${r.by}`
+    toast.ok(`Diterjemahkan ke bahasa ${langName(tr.lang)}. Pilihan judulnya ada di bagian 01.`)
   } catch (err) {
     toast.err(apiError(err))
   } finally {
@@ -417,10 +504,15 @@ function onKey(e: KeyboardEvent) {
     exportPost()
     return
   }
+  // free editing has keys of its own (DesignOverlay)
+  if (design.active.value) return
   if (e.ctrlKey || e.metaKey || e.altKey) return
   const t = e.target as HTMLElement | null
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
-  if (e.key === 'r' || e.key === 'R') {
+  if (e.key === 'e' || e.key === 'E') {
+    e.preventDefault()
+    design.start()
+  } else if (e.key === 'r' || e.key === 'R') {
     e.preventDefault()
     variant('next')
   } else if (e.key === 'v' || e.key === 'V') {
@@ -453,6 +545,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
           <p class="slug">
             {{ post.source.kind === 'link' ? 'Dari link' : post.source.kind === 'paste' ? 'Ditempel' : 'Upload' }}<template v-if="origin"> · {{ origin }}</template> · {{ timeAgo(post.createdAt) }}
             <span v-if="post.copyMode === 'ai'" class="chip ai">AI</span>
+            <span v-if="post.translatedFrom" class="chip" :title="`Judul dan caption adalah terjemahan dari teks sumber berbahasa ${post.translatedFrom}`">terjemahan · {{ post.translatedFrom }}</span>
           </p>
           <h1>{{ plainHeadline(post) || 'Post tanpa judul' }}</h1>
         </div>
@@ -469,9 +562,21 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
         :brand="brand"
         :assets="assets"
         :ready="ready"
+        :editing="design.active.value"
         @photo="onPhoto"
         @recenter="detect('focus')"
-      />
+        @blank="design.selected.value = null; design.cropping.value = null"
+      >
+        <template #top>
+          <DesignToolbar v-if="design.active.value" />
+          <button v-else type="button" class="btn sm edit-btn" :disabled="!ready" title="Edit bebas seperti di Canva: geser, ubah ukuran, putar, warnai, tambah teks/bentuk/gambar" @click="design.start()">
+            <UiIcon name="pen" :size="15" /> Edit<template v-if="post.design"> lagi</template> <kbd>E</kbd>
+          </button>
+        </template>
+        <template #overlay="{ scale }">
+          <DesignOverlay v-if="design.active.value" :scale="scale" />
+        </template>
+      </PostCanvas>
 
       <footer class="strip">
         <div class="thumbs" role="listbox" aria-label="Template">
@@ -503,6 +608,10 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
     <!-- ======== inspector ======== -->
     <aside class="insp">
       <div class="insp-scroll">
+        <InspectorSection v-if="design.active.value" n="00" title="Edit bebas">
+          <DesignPanel />
+        </InspectorSection>
+
         <InspectorSection n="01" title="Judul di gambar">
           <template #aside>
             <div class="seg lang" role="group" aria-label="Bahasa judul dan caption">
@@ -541,7 +650,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
               :title="aiReady ? `Tulis ulang judul & caption dengan ${studio?.ai.label} (${studio?.ai.model})` : 'AI belum aktif: lihat Pengaturan'"
               @click="recopy('ai', 'all')"
             >
-              <UiIcon name="sparkle" :size="15" :class="{ spin: busy.copy === 'ai-all' }" /> AI
+              <UiIcon :name="busy.copy === 'ai-all' ? 'refresh' : 'pen'" :size="15" :class="{ spin: busy.copy === 'ai-all' }" /> Tulis AI
             </button>
           </div>
           <p class="hint">Apit kata dengan <code>*bintang*</code> untuk diwarnai. Enter = pindah baris di gambar.</p>
@@ -583,6 +692,13 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
         </InspectorSection>
 
         <InspectorSection n="03" title="Gaya">
+          <div v-if="post.design" class="free-note">
+            <p>Gambar ini memakai <b>edit bebas</b>: warna, posisi, dan ukuran diatur langsung di kanvas. Pengaturan di bawah berlaku untuk template.</p>
+            <div class="row wrap tools">
+              <button v-if="!design.active.value" class="btn sm" @click="design.start()"><UiIcon name="pen" :size="14" /> Lanjut edit</button>
+              <button class="btn sm ghost" @click="backToTemplate">Kembali ke template</button>
+            </div>
+          </div>
           <label class="label">Warna aksen</label>
           <div class="swatches">
             <button
@@ -677,13 +793,64 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
               :title="aiReady ? `Tulis ulang caption dengan ${studio?.ai.label} (${studio?.ai.model})` : 'AI belum aktif: lihat Pengaturan'"
               @click="recopy('ai', 'caption')"
             >
-              <UiIcon name="sparkle" :size="15" :class="{ spin: busy.copy === 'ai-caption' }" /> AI
+              <UiIcon :name="busy.copy === 'ai-caption' ? 'refresh' : 'pen'" :size="15" :class="{ spin: busy.copy === 'ai-caption' }" /> Tulis AI
             </button>
             <button class="btn sm" @click="copyCaption"><UiIcon name="copy" :size="15" /> Salin</button>
           </div>
         </InspectorSection>
 
-        <InspectorSection n="06" title="Sumber" :open="false">
+        <InspectorSection n="06" title="Terjemahkan">
+          <template #aside>
+            <span class="mono lang-tag" title="Diterjemahkan oleh AI">AI</span>
+          </template>
+          <p class="hint tr-lead">Tempel judul dan deskripsi dari halaman lain, bahasa apa saja. AI menerjemahkannya jadi judul dan caption yang enak dibaca; isinya tetap sama.</p>
+          <label class="label" for="tr-title">Judul asli</label>
+          <textarea
+            id="tr-title"
+            v-model="tr.title"
+            class="area small-area"
+            rows="2"
+            maxlength="600"
+            spellcheck="false"
+            placeholder="contoh: Couple in China holds wedding party with 200 rescue dogs"
+            @keydown.ctrl.enter.stop.prevent="translate"
+            @keydown.meta.enter.stop.prevent="translate"
+          />
+          <label class="label" for="tr-desc">Deskripsi asli</label>
+          <textarea
+            id="tr-desc"
+            v-model="tr.description"
+            class="area small-area"
+            rows="5"
+            maxlength="6000"
+            spellcheck="false"
+            placeholder="Tempel deskripsi atau caption aslinya di sini"
+            @keydown.ctrl.enter.stop.prevent="translate"
+            @keydown.meta.enter.stop.prevent="translate"
+          />
+          <label class="label">Terjemahkan ke</label>
+          <div class="seg tr-langs" role="radiogroup" aria-label="Bahasa tujuan">
+            <button v-for="l in LANGS" :key="l.id" type="button" role="radio" :aria-checked="tr.lang === l.id" :class="{ on: tr.lang === l.id }" @click="tr.lang = l.id">{{ l.label }}</button>
+          </div>
+          <div class="row wrap tools">
+            <button
+              class="btn sm ai-btn"
+              :disabled="!!busy.copy || !aiReady || !trFilled"
+              :title="aiReady ? `Terjemahkan dengan ${studio?.ai.label} (${studio?.ai.model}) · Ctrl+Enter` : 'AI belum aktif: lihat Pengaturan'"
+              @click="translate"
+            >
+              <UiIcon name="translate" :size="15" :class="{ pulse: busy.copy === 'translate' }" /> {{ busy.copy === 'translate' ? 'Menerjemahkan…' : 'Terjemahkan' }}
+            </button>
+            <button v-if="sourceText && !trFilled" class="btn sm" title="Isi deskripsi dengan teks sumber post ini" @click="tr.description = sourceText">
+              <UiIcon name="copy" :size="15" /> Ambil dari sumber
+            </button>
+            <button v-if="trFilled" class="btn sm ghost" :disabled="busy.copy === 'translate'" @click="tr.title = ''; tr.description = ''">Kosongkan</button>
+          </div>
+          <p v-if="tr.info" class="hint mono small">{{ tr.info }}</p>
+          <p class="hint">Hasilnya mengganti judul dan caption di atas, sekalian dalam bahasa Indonesia dan Inggris, jadi tombol ID/EN tinggal pindah.</p>
+        </InspectorSection>
+
+        <InspectorSection n="07" title="Sumber" :open="false">
           <p v-if="post.source.url" class="src-link">
             <a :href="post.source.url" target="_blank" rel="noopener noreferrer">{{ hostOf(post.source.url) }} <UiIcon name="external" :size="13" /></a>
             <span v-if="post.source.author" class="muted"> · {{ post.source.author }}</span>
@@ -724,7 +891,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 
   <div v-else-if="failed" class="page">
     <p class="slug">Editor</p>
-    <h1 class="display page-title">Post tidak bisa dibuka.</h1>
+    <h1 class="display page-title">Post tidak bisa dibuka</h1>
     <p class="page-sub">{{ failed }}</p>
     <NuxtLink to="/" class="btn primary" style="margin-top: 24px"><UiIcon name="back" :size="16" /> Kembali ke Studio</NuxtLink>
   </div>
@@ -765,10 +932,10 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   margin: 0;
 }
 .ed-title h1 {
-  margin: 5px 0 0;
-  font-size: 19px;
-  font-weight: 720;
-  letter-spacing: -0.015em;
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -776,10 +943,8 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 .save {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  gap: 8px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -807,13 +972,13 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 12px 20px 14px;
+  padding: 12px 20px;
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
 .thumbs {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   overflow-x: auto;
   flex: 1;
   min-width: 0;
@@ -853,9 +1018,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   animation: blink 0.7s steps(2) infinite;
 }
 .th .mono {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
   max-width: 72px;
   white-space: nowrap;
   overflow: hidden;
@@ -896,18 +1059,18 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 }
 .opt {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   text-align: left;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--bg-deep);
   color: var(--paper-2);
-  font-size: 13.5px;
-  line-height: 1.38;
+  font-size: 14px;
+  line-height: 20px;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 .opt:hover {
   border-color: var(--line-2);
@@ -919,53 +1082,92 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   background: #1d1b12;
 }
 .opt-n {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   padding-top: 2px;
 }
 .opt.on .opt-n {
-  color: var(--hl);
+  color: var(--paper-2);
 }
 .headline-in {
-  font-weight: 640;
+  font-weight: 500;
   font-size: 15px;
   min-height: 92px;
 }
 .caption-in {
-  font-size: 13.5px;
+  font-size: 14px;
   min-height: 150px;
 }
 .small-area {
-  font-size: 12.5px;
+  font-size: 13px;
   min-height: 64px;
 }
 .tools {
-  gap: 6px;
-}
-.ai-btn:not(:disabled) {
-  border-color: #4d43b8;
-  color: #c9c3ff;
+  gap: 8px;
 }
 .hint code {
   font-family: var(--mono);
   color: var(--paper-2);
 }
 .hint.small {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .seg.lang > button {
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
-  font: 600 10.5px/1 var(--mono);
-  letter-spacing: 0.08em;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0;
 }
 .seg.lang > button.wait {
   animation: blink 0.7s steps(2) infinite;
 }
 .lang-tag {
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 11px;
   color: var(--muted);
+}
+.tr-lead {
+  margin: 0 0 4px;
+}
+/* floating over the canvas: the off-white of the ramp, a soft neutral shadow */
+.edit-btn {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.edit-btn:hover:not(:disabled) {
+  background: #fff;
+  border-color: #fff;
+}
+.edit-btn kbd {
+  background: rgba(17, 17, 15, 0.08);
+  color: var(--bg);
+  border-color: rgba(17, 17, 15, 0.2);
+}
+.free-note {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: var(--panel-2);
+  font-size: 13px;
+  color: var(--paper-2);
+}
+.free-note p {
+  margin: 0 0 8px;
+}
+.free-note b {
+  color: var(--paper);
+}
+.tr-langs {
+  display: flex;
+  width: 100%;
+}
+.tr-langs > button {
+  flex: 1;
+}
+.pulse {
+  animation: blink 1s ease-in-out infinite;
 }
 .fonts {
   display: grid;
@@ -977,7 +1179,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 9px 9px 8px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--bg-deep);
@@ -987,10 +1189,9 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   cursor: pointer;
 }
 .font-tile .mono {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--muted);
-  letter-spacing: 0.04em;
 }
 .font-tile.on {
   border-color: var(--hl);
@@ -1004,27 +1205,26 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
   flex: 1;
   padding: 0 4px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 16px;
 }
 .val {
   float: right;
   color: var(--paper-2);
-  letter-spacing: 0.02em;
 }
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 8px;
 }
 .sw {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 3px;
   border: 0;
   cursor: pointer;
@@ -1058,13 +1258,13 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 }
 .notes {
   margin: 4px 0 0;
-  padding: 10px 12px 10px 26px;
+  padding: 12px 12px 12px 24px;
   background: var(--bg-deep);
   border-radius: 3px;
   color: var(--paper-2);
 }
 .notes li {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .notes li + li {
@@ -1073,8 +1273,8 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 .insp-actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 18px 16px;
+  gap: 8px;
+  padding: 16px 20px;
   border-top: 1px solid var(--line);
   background: var(--panel-2);
 }
@@ -1083,7 +1283,7 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 }
 .status-seg > button {
   flex: 1;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .kbd-dark {
   margin-left: 4px;
@@ -1094,9 +1294,9 @@ const toneName = (t: Tone) => (t === 'light' ? 'Terang' : 'Gelap')
 .exported {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--green);
   white-space: nowrap;
 }

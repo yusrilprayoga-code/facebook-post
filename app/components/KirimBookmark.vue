@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The yellow "Kirim ke Studio" button. Dragged to the browser's bookmark bar it becomes the bookmark
+// The "Kirim ke Studio" bookmark button (a tag with a yellow ribbon). Dragged to the browser's bookmark bar it becomes the bookmark
 // (shared/bookmarklet.ts); clicked here it only explains itself.
 import { bookmarkletHref } from '~~/shared/bookmarklet'
 
@@ -25,44 +25,41 @@ function explain() {
 </template>
 
 <style scoped>
+/* a bookmark to drag: a raised tag with a yellow ribbon, no glow; the yellow fill is for the page's primary action */
 .kb {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px 0 8px;
-  background: var(--hl);
-  color: var(--hl-ink);
-  font: 750 12.5px/1 var(--ui);
-  letter-spacing: -0.005em;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px 0 8px;
+  background: var(--raise);
+  border: 1px solid var(--line-2);
+  color: var(--paper);
+  font: 500 13px/1 var(--ui);
+  letter-spacing: 0;
   white-space: nowrap;
   text-decoration: none;
   vertical-align: middle;
   border-radius: 3px;
-  box-shadow: 0 2px 0 #a88c00;
   cursor: grab;
   user-select: none;
-  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 .kb:hover {
-  transform: translateY(-1px) rotate(-1.5deg);
-  box-shadow: 0 3px 0 #a88c00, 0 10px 26px rgba(255, 212, 0, 0.2);
+  background: #2f2e27;
+  border-color: #4a473f;
 }
 .kb:active {
   cursor: grabbing;
 }
 .kb.big {
-  height: 46px;
-  padding: 0 20px 0 15px;
-  gap: 10px;
-  font-size: 16px;
-  box-shadow: 0 3px 0 #a88c00;
-}
-.kb.big:hover {
-  box-shadow: 0 4px 0 #a88c00, 0 16px 40px rgba(255, 212, 0, 0.22);
+  height: 44px;
+  padding: 0 20px 0 16px;
+  gap: 12px;
+  font-size: 15px;
 }
 .rib {
   flex: none;
-  opacity: 0.85;
+  color: var(--hl);
 }
 </style>

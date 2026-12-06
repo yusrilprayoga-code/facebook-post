@@ -1,4 +1,5 @@
 // Shapes shared by the editor (browser), the server (import, storage) and the tests.
+import type { DesignDoc } from './render/design'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -60,6 +61,7 @@ export interface PostDoc {
   category: string
   label: string // small tag some templates show (UNIK, INFO, ...)
   copyMode: 'offline' | 'ai'
+  translatedFrom?: string // the copy is a translation of the source text, from this language (Inggris, Jepang…)
   lang?: CopyLang // language of headline, options, caption, hashtags and label (missing = 'id')
   alt?: CopyAlt | null // the same copy in the other language, for the ID/EN switch
   text: TextStyle
@@ -67,6 +69,7 @@ export interface PostDoc {
   status: PostStatus
   exportedFile?: string
   notes: string[] // what the pipeline did or could not do
+  design?: DesignDoc | null // free editing ("Edit bebas"): the picture's own layers instead of the template's
 }
 
 export type CopyLang = 'id' | 'en'
@@ -101,6 +104,7 @@ export interface Brand {
   hashtags: string[] // always added (#neotivee)
   emoji: boolean
   copyLang: CopyLang // the language new posts start in (with AI the other one is written too)
+  autoTranslate: boolean // a description in another language is translated on import (needs AI)
   ctas: string[] // own call-to-action lines, mixed with the built-in ones
   credit: { enabled: boolean; prefix: string }
   templates: Record<string, TemplateSetting>

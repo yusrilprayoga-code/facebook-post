@@ -1,4 +1,5 @@
 // Server-side render of a post (export without the browser, GET /api/posts/:id/render).
+import { designImages } from '../../shared/render/draw'
 import { stripMarks } from '../../shared/render/text'
 import type { Brand, PostDoc } from '../../shared/types'
 
@@ -9,7 +10,13 @@ export async function renderPostPng(post: PostDoc, width = 1080, brandIn?: Brand
   const photo = photoBuf ? await decodeImage(photoBuf) : null
   const logoBuf = brand.logo.mode === 'image' && brand.logo.mediaId ? await readMedia(brand.logo.mediaId) : null
   const logo = logoBuf ? await decodeImage(logoBuf) : null
-  return renderPng(post, brand, photo, logo, width)
+  // pictures added in free editing
+  const images: Record<string, Awaited<ReturnType<typeof decodeImage>> | null> = {}
+  for (const id of designImages(post)) {
+    const buf = await readMedia(id).catch(() => null)
+    images[id] = buf ? await decodeImage(buf).catch(() => null) : null
+  }
+  return renderPng(post, brand, photo, logo, width, images)
 }
 
 export function postOr404(post: PostDoc | undefined): PostDoc {

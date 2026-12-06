@@ -189,7 +189,7 @@ const STATE_TEXT: Record<Job['state'], string> = { antri: 'Antre', proses: 'Dipr
     <header class="page-head">
       <div>
         <p class="slug">Batch</p>
-        <h1 class="display page-title">Banyak link, sekali jalan.</h1>
+        <h1 class="display page-title">Banyak link, sekali jalan</h1>
         <p class="page-sub">Satu link per baris (atau pilih banyak gambar). Semua dijadikan draf dengan template bergiliran, lalu unduh sekaligus.</p>
       </div>
     </header>
@@ -296,9 +296,7 @@ const STATE_TEXT: Record<Job['state'], string> = { antri: 'Antre', proses: 'Dipr
 .tally span {
   background: var(--bg-deep);
   padding: 8px 8px 7px;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 10px;
   color: var(--muted);
 }
 .tally b {
@@ -372,7 +370,7 @@ const STATE_TEXT: Record<Job['state'], string> = { antri: 'Antre', proses: 'Dipr
 }
 .ttl {
   margin: 0;
-  font-weight: 620;
+  font-weight: 500;
   font-size: 14px;
   line-height: 1.3;
   word-break: break-word;
@@ -384,12 +382,12 @@ const STATE_TEXT: Record<Job['state'], string> = { antri: 'Antre', proses: 'Dipr
 .job.antri .ttl,
 .job.proses .ttl,
 .job.gagal .ttl {
-  font: 400 11.5px/1.45 var(--mono);
+  font: 400 12px/1.45 var(--mono);
   color: var(--paper-2);
 }
 .err {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: #ffb4a3;
 }
 .info .slug {
@@ -400,7 +398,7 @@ const STATE_TEXT: Record<Job['state'], string> = { antri: 'Antre', proses: 'Dipr
   gap: 6px;
 }
 .job-enter-active {
-  transition: all 0.3s var(--ease);
+  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
 }
 .job-enter-from {
   opacity: 0;

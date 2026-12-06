@@ -1,7 +1,7 @@
 // Drawing posts in the browser with the shared renderer (the same code the server and the tests use).
 import { FONT_FAMILIES } from '~~/shared/fonts'
 import type { Ctx2D } from '~~/shared/render/ctx'
-import { renderPost } from '~~/shared/render/draw'
+import { designImages, renderPost } from '~~/shared/render/draw'
 import type { RenderAssets, RenderDoc } from '~~/shared/render/draw'
 import { getTemplate } from '~~/shared/templates'
 import type { Brand } from '~~/shared/types'
@@ -40,18 +40,22 @@ export function loadImageCached(src: string): Promise<HTMLImageElement | null> {
 
 export const mediaUrl = (id: string) => `/api/media/${encodeURIComponent(id)}`
 
-export async function assetsFor(doc: Pick<RenderDoc, 'photo'>, brand: Brand): Promise<RenderAssets> {
-  const [photo, logo] = await Promise.all([
+export async function assetsFor(doc: Pick<RenderDoc, 'photo' | 'design'>, brand: Brand): Promise<RenderAssets> {
+  const ids = designImages(doc)
+  const [photo, logo, ...pictures] = await Promise.all([
     doc.photo ? loadImageCached(mediaUrl(doc.photo.mediaId)) : Promise.resolve(null),
     brand.logo.mode === 'image' && brand.logo.mediaId ? loadImageCached(mediaUrl(brand.logo.mediaId)) : Promise.resolve(null),
+    ...ids.map(id => loadImageCached(mediaUrl(id))),
   ])
-  return { photo, logo }
+  return { photo, logo, images: Object.fromEntries(ids.map((id, i) => [id, pictures[i] ?? null])) }
 }
 
 /** Draw a post into a visible canvas that is `cssWidth` CSS pixels wide (sharp on high-DPI screens). */
 export function paintPost(canvas: HTMLCanvasElement, doc: RenderDoc, brand: Brand, assets: RenderAssets, cssWidth: number): void {
   const t = getTemplate(doc.templateId)
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+  // zoomed in on the board the sheet can be several thousand CSS pixels wide: at most twice the real size in
+  // pixels (sharp enough, and the memory stays small)
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5, (t.size.w * 2) / Math.max(1, cssWidth))
   const w = Math.max(1, Math.round(cssWidth * dpr))
   const h = Math.max(1, Math.round(((cssWidth * t.size.h) / t.size.w) * dpr))
   if (canvas.width !== w) canvas.width = w

@@ -180,7 +180,7 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
     <header class="page-head">
       <div>
         <p class="slug">Pengaturan</p>
-        <h1 class="display page-title">Identitas halaman.</h1>
+        <h1 class="display page-title">Identitas halaman</h1>
         <p class="page-sub">Nama, alamat, logo, dan warna yang dipakai semua template. Perubahan langsung terlihat di pratinjau.</p>
       </div>
       <button class="btn primary lg" :disabled="!dirty || saving" @click="submit">
@@ -256,6 +256,8 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
               AI selalu menulis dua versi: bahasa Indonesia santai (tidak baku) dan bahasa Inggris. Di editor, pindah dengan tombol
               ID / EN di bagian Judul. Tanpa AI, judul mengikuti bahasa sumbernya.
             </p>
+            <label class="switch" style="margin-top: 12px"><input v-model="form.autoTranslate" type="checkbox"> Terjemahkan otomatis deskripsi berbahasa lain</label>
+            <p class="hint">Deskripsi foto yang dikirim lewat Kirim ke Studio, link, atau upload dengan teks, kalau bahasanya lain (Inggris, Jepang, Mandarin, …), langsung diterjemahkan ke bahasa di atas, bukan ditulis ulang. Butuh AI. Teks aslinya tetap ada di bagian Terjemahkan.</p>
           </div>
           <div>
             <label class="label" for="ht">Hashtag yang selalu ikut</label>
@@ -371,16 +373,17 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
   gap: 48px;
   align-items: start;
 }
+/* the settings fill the width: sections side by side on a wide window, one under another on a narrow one */
 .forms {
-  display: flex;
-  flex-direction: column;
-  gap: 44px;
-  max-width: 760px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr));
+  gap: 48px 56px;
+  align-items: start;
 }
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .sec h2 {
   margin: 0 0 4px;
@@ -425,7 +428,7 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
   background: var(--bg-deep);
 }
 .pc .mono {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--paper-2);
 }
 .swatch {
@@ -510,8 +513,8 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
   background: var(--bg-deep);
   border: 1px solid var(--line);
   border-radius: 3px;
-  font-size: 12.5px;
-  color: var(--hl);
+  font-size: 13px;
+  color: var(--paper);
   overflow-x: auto;
 }
 .setup .label {
@@ -555,7 +558,7 @@ onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum
   grid-template-columns: auto 1fr;
   gap: 6px 18px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .paths dt {
   color: var(--muted);

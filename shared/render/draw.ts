@@ -1,11 +1,14 @@
-// One renderer for the editor preview, the PNG export, the batch thumbnails and the tests.
+// One renderer for the editor preview, the PNG export, the batch thumbnails and the tests. A post draws its
+// template's layers, or, after free editing, its own design (design.ts).
 import { fontString } from '../fonts'
 import { getTemplate } from '../templates'
-import type { Brand, PhotoState, TextStyle, VariantKnobs } from '../types'
+import type { Brand, PhotoState, Rect, TextStyle, VariantKnobs } from '../types'
 import { clamp, drawImageAny, roundRectPath } from './ctx'
 import type { Ctx2D, Drawable } from './ctx'
+import { designLayers } from './design'
+import type { DesignDoc, DesignLayer } from './design'
 import { anchorBox } from './layers'
-import type { LabelLayer, Layer, LogoLayer, PhotoLayer, TextLayer, VLabelLayer } from './layers'
+import type { ImageLayer, LabelLayer, Layer, LogoLayer, PhotoLayer, Stroke, TextLayer, VLabelLayer } from './layers'
 import { drawTextLayout, layoutText } from './text'
 
 export interface RenderDoc {
@@ -16,16 +19,18 @@ export interface RenderDoc {
   credit: string
   text: TextStyle
   photo: PhotoState | null
+  design?: DesignDoc | null // free editing: these layers instead of the template's
 }
 
 export interface RenderAssets {
   photo: Drawable | null
   logo: Drawable | null
+  images?: Record<string, Drawable | null> // pictures added in free editing, by media id
 }
 
-/** Where the photo frame of the template sits (used by the editor to drag/zoom the picture). */
+/** Where the photo frames sit (used by the editor to drag/zoom the picture). */
 export function photoFrames(doc: RenderDoc, brand: Brand): PhotoLayer[] {
-  return buildLayers(doc, brand).filter((l): l is PhotoLayer => l.kind === 'photo')
+  return postLayers(doc, brand).filter((l): l is PhotoLayer => l.kind === 'photo')
 }
 
 export function buildLayers(doc: RenderDoc, brand: Brand): Layer[] {
@@ -39,42 +44,80 @@ export function buildLayers(doc: RenderDoc, brand: Brand): Layer[] {
   })
 }
 
+/** What the post draws: its own design (bound text filled in, hidden layers left out), or its template. */
+export function postLayers(doc: RenderDoc, brand: Brand): Array<Layer | DesignLayer> {
+  return doc.design ? designLayers(doc.design, doc, brand) : buildLayers(doc, brand)
+}
+
+/** Media ids of the pictures a post's design uses. */
+export function designImages(doc: Pick<RenderDoc, 'design'>): string[] {
+  return [...new Set((doc.design?.layers ?? []).flatMap(l => (l.kind === 'image' ? [l.src] : [])))]
+}
+
 export function renderPost(ctx: Ctx2D, doc: RenderDoc, brand: Brand, assets: RenderAssets): void {
   const t = getTemplate(doc.templateId)
   ctx.save()
   ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, t.size.w, t.size.h)
-  for (const layer of buildLayers(doc, brand)) {
+  for (const layer of postLayers(doc, brand)) {
     ctx.save()
+    placeLayer(ctx, layer, brand, assets)
     drawLayer(ctx, layer, doc, brand, assets)
     ctx.restore()
   }
   ctx.restore()
 }
 
+/** A design layer's opacity, turn and flip, around the centre of its box. */
+function placeLayer(ctx: Ctx2D, layer: Layer | DesignLayer, brand: Brand, assets: RenderAssets) {
+  const m = layer as Partial<DesignLayer>
+  if (m.opacity !== undefined) ctx.globalAlpha = clamp(m.opacity, 0, 1)
+  if (!m.rot && !m.flipX && !m.flipY) return
+  const b = layerBox(ctx, layer, brand, assets)
+  const cx = b.x + b.w / 2
+  const cy = b.y + b.h / 2
+  ctx.translate(cx, cy)
+  if (m.rot) ctx.rotate((m.rot * Math.PI) / 180)
+  if (m.flipX || m.flipY) ctx.scale(m.flipX ? -1 : 1, m.flipY ? -1 : 1)
+  ctx.translate(-cx, -cy)
+}
+
 function drawLayer(ctx: Ctx2D, layer: Layer, doc: RenderDoc, brand: Brand, assets: RenderAssets) {
   switch (layer.kind) {
     case 'photo':
       return drawPhoto(ctx, layer, doc.photo, assets.photo)
+    case 'image':
+      return drawImageLayer(ctx, layer, assets.images?.[layer.src] ?? null)
     case 'fill':
-      ctx.globalAlpha = layer.alpha ?? 1
+      ctx.globalAlpha *= layer.alpha ?? 1
       ctx.fillStyle = layer.color
       if (layer.shadow) {
         ctx.shadowColor = layer.shadow.color
         ctx.shadowBlur = layer.shadow.blur
         ctx.shadowOffsetY = layer.shadow.y
       }
-      if (layer.radius) {
+      if (layer.ellipse) {
+        ellipsePath(ctx, layer.rect)
+        ctx.fill()
+      } else if (layer.radius) {
         roundRectPath(ctx, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h, layer.radius)
         ctx.fill()
       } else {
         ctx.fillRect(layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h)
       }
+      if (layer.stroke) {
+        ctx.shadowColor = 'rgba(0,0,0,0)'
+        ctx.shadowBlur = 0
+        ctx.shadowOffsetY = 0
+        if (layer.ellipse) ellipsePath(ctx, layer.rect)
+        else roundRectPath(ctx, layer.rect.x, layer.rect.y, layer.rect.w, layer.rect.h, layer.radius ?? 0)
+        strokeInside(ctx, layer.stroke)
+      }
       return
     case 'shape': {
       const [first, ...rest] = layer.points
       if (!first) return
-      ctx.globalAlpha = layer.alpha ?? 1
+      ctx.globalAlpha *= layer.alpha ?? 1
       ctx.fillStyle = layer.color
       ctx.beginPath()
       ctx.moveTo(first[0], first[1])
@@ -148,6 +191,7 @@ function drawPhoto(ctx: Ctx2D, layer: PhotoLayer, photo: PhotoState | null, img:
   ctx.clip()
   if (!photo || !img) {
     drawPlaceholder(ctx, layer)
+    if (layer.border) frameBorder(ctx, rect, layer.radius ?? 0, layer.border)
     return
   }
   const { sx, sy, sw, sh } = photoSourceRect(layer, photo)
@@ -158,6 +202,55 @@ function drawPhoto(ctx: Ctx2D, layer: PhotoLayer, photo: PhotoState | null, img:
     ctx.fillStyle = `rgba(0,0,0,${layer.shade})`
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
   }
+  if (layer.border) frameBorder(ctx, rect, layer.radius ?? 0, layer.border)
+}
+
+/** The whole picture as the "photo" of a free-editing image layer: same cover-and-focus cropping as the photo. */
+export function imageState(layer: ImageLayer, img: Drawable): PhotoState {
+  return { mediaId: layer.src, width: img.width, height: img.height, region: { x: 0, y: 0, w: img.width, h: img.height }, focus: layer.focus ?? { x: 0.5, y: 0.5 }, zoom: layer.zoom ?? 1 }
+}
+
+function drawImageLayer(ctx: Ctx2D, layer: ImageLayer, img: Drawable | null) {
+  const { rect } = layer
+  roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, layer.radius ?? 0)
+  ctx.clip()
+  if (!img || !img.width || !img.height) {
+    drawPlaceholder(ctx, { kind: 'photo', rect })
+  } else {
+    const { sx, sy, sw, sh } = photoSourceRect({ kind: 'photo', rect }, imageState(layer, img))
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    drawImageAny(ctx, img, sx, sy, sw, sh, rect.x, rect.y, rect.w, rect.h)
+  }
+  if (layer.border) frameBorder(ctx, rect, layer.radius ?? 0, layer.border)
+}
+
+/** A ring inside a clipped frame (the clip keeps the inner half of a stroke twice as wide). */
+function frameBorder(ctx: Ctx2D, rect: Rect, radius: number, s: Stroke) {
+  roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, radius)
+  ctx.lineWidth = s.width * 2
+  ctx.strokeStyle = s.color
+  ctx.stroke()
+}
+
+/** Stroke the current path on its inside only. */
+function strokeInside(ctx: Ctx2D, s: Stroke) {
+  ctx.save()
+  ctx.clip()
+  ctx.lineWidth = s.width * 2
+  ctx.strokeStyle = s.color
+  ctx.stroke()
+  ctx.restore()
+}
+
+function ellipsePath(ctx: Ctx2D, r: Rect) {
+  ctx.save()
+  ctx.translate(r.x + r.w / 2, r.y + r.h / 2)
+  ctx.scale(r.w / 2, r.h / 2)
+  ctx.beginPath()
+  ctx.arc(0, 0, 1, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.restore()
 }
 
 function drawPlaceholder(ctx: Ctx2D, layer: PhotoLayer) {
@@ -237,7 +330,7 @@ function drawLabel(ctx: Ctx2D, l: LabelLayer) {
   const bw = tw + padX * 2
   const bh = l.size * 1.2 + padY * 2
   const box = anchorBox(l.x, l.y, bw, bh, l.anchor)
-  ctx.globalAlpha = l.alpha ?? 1
+  ctx.globalAlpha *= l.alpha ?? 1
   if (l.bg) {
     ctx.fillStyle = l.bg
     roundRectPath(ctx, box.x, box.y, bw, bh, l.radius ?? 0)
@@ -261,7 +354,7 @@ function drawLabel(ctx: Ctx2D, l: LabelLayer) {
 
 function drawVLabel(ctx: Ctx2D, l: VLabelLayer) {
   ctx.save()
-  ctx.globalAlpha = l.alpha ?? 1
+  ctx.globalAlpha *= l.alpha ?? 1
   ctx.translate(l.cx, l.cy)
   ctx.rotate(l.dir === 'up' ? -Math.PI / 2 : Math.PI / 2)
   ctx.font = fontString(l.font, l.weight, l.size)
@@ -270,6 +363,71 @@ function drawVLabel(ctx: Ctx2D, l: VLabelLayer) {
   ctx.textBaseline = 'alphabetic'
   ctx.fillText(l.text, 0, l.size * 0.355)
   ctx.restore()
+}
+
+/** The box a layer takes on the page, before any turn (template pixels): the editor's selection, the turn's centre. */
+export function layerBox(ctx: Ctx2D, layer: Layer, brand: Brand, assets: RenderAssets): Rect {
+  switch (layer.kind) {
+    case 'photo':
+    case 'fill':
+    case 'gradient':
+    case 'dots':
+    case 'text':
+    case 'image':
+      return { ...layer.rect }
+    case 'shape': {
+      const xs = layer.points.map(p => p[0])
+      const ys = layer.points.map(p => p[1])
+      const x = Math.min(...xs)
+      const y = Math.min(...ys)
+      return { x, y, w: Math.max(1, Math.max(...xs) - x), h: Math.max(1, Math.max(...ys) - y) }
+    }
+    case 'line': {
+      // a thin line still gets a box thick enough to take hold of
+      const t = Math.max(layer.width, 12)
+      let x = Math.min(layer.x1, layer.x2)
+      let y = Math.min(layer.y1, layer.y2)
+      let w = Math.abs(layer.x2 - layer.x1)
+      let h = Math.abs(layer.y2 - layer.y1)
+      if (w < t) {
+        x -= (t - w) / 2
+        w = t
+      }
+      if (h < t) {
+        y -= (t - h) / 2
+        h = t
+      }
+      return { x, y, w, h }
+    }
+    case 'label': {
+      ctx.save()
+      ctx.font = fontString(layer.font, layer.weight, layer.size)
+      const bw = trackedWidth(ctx, layer.text, layer.size, layer.tracking ?? 0) + (layer.padX ?? 0) * 2
+      ctx.restore()
+      const bh = layer.size * 1.2 + (layer.padY ?? 0) * 2
+      return { ...anchorBox(layer.x, layer.y, bw, bh, layer.anchor), w: Math.max(bw, 1), h: bh }
+    }
+    case 'vlabel': {
+      ctx.save()
+      ctx.font = fontString(layer.font, layer.weight, layer.size)
+      const len = Math.max(ctx.measureText(layer.text).width, 1)
+      ctx.restore()
+      const thick = layer.size * 1.2
+      return { x: layer.cx - thick / 2, y: layer.cy - len / 2, w: thick, h: len }
+    }
+    case 'logo': {
+      const img = assets.logo
+      let w: number
+      if (brand.logo.mode === 'image' && img && img.width > 0 && img.height > 0) w = img.width * (layer.h / img.height)
+      else {
+        ctx.save()
+        ctx.font = fontString('Montserrat', 700, layer.h * 0.6)
+        w = ctx.measureText((brand.logo.text || brand.pageName || 'logo').trim()).width + layer.h * 0.72
+        ctx.restore()
+      }
+      return { ...anchorBox(layer.x, layer.y, w, layer.h, layer.anchor), w, h: layer.h }
+    }
+  }
 }
 
 function drawLogo(ctx: Ctx2D, l: LogoLayer, brand: Brand, img: Drawable | null) {

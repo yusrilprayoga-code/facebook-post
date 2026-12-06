@@ -1,7 +1,9 @@
 /*
- * Studio Post: a press desk at night. Warm ink, paper-coloured type, one highlighter yellow
- * (the same yellow neotivee marks words with), vermilion only for danger and "working".
- * UI type: Schibsted Grotesk. Slugs, numbers and metadata: IBM Plex Mono.
+ * Studio Post: a press desk at night. Warm ink, paper-coloured type, one highlighter yellow (the same yellow
+ * neotivee marks words with) for the marked words, the one primary action and the current selection; vermilion
+ * only for danger and "working". UI type: Schibsted Grotesk. Numbers and metadata: IBM Plex Mono.
+ * Polished by the unslop rules of Damir Sokolovsky (github.com/heydamir/unslop, CC BY 4.0): sentence case, weights
+ * 400 to 600, a 4px spacing grid, quiet chrome without grain, glows or coloured shadows.
  */
 :root {
   --bg: #11110f;
@@ -13,12 +15,12 @@
   --line-2: #3a3831;
   --paper: #efeadf;
   --paper-2: #b8b1a1;
-  --muted: #7f7a6d;
+  --muted: #8a847a; /* 4.9:1 on the page, also for the small mono meta */
   --hl: #ffd400;
   --hl-2: #ffe14d;
   --hl-ink: #161300;
-  --red: #ff4d2e;
-  --green: #6ee7a0;
+  --red: #e5533d;
+  --green: #4cc38a;
   --ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
   --rail: 84px;
@@ -45,17 +47,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-
-/* paper grain over everything, very faint */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 100;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 a {
@@ -95,17 +86,17 @@ textarea {
 
 /* ---------- type ---------- */
 
+/* meta above a title or a group: quiet mono, sentence case */
 .slug {
-  font: 500 10.5px/1.2 var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font: 400 12px/16px var(--mono);
+  letter-spacing: 0;
   color: var(--muted);
 }
 
 .slug-rule {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .slug-rule::after {
   content: '';
@@ -116,9 +107,9 @@ textarea {
 
 .display {
   font-family: var(--ui);
-  font-weight: 830;
-  letter-spacing: -0.03em;
-  line-height: 0.96;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
 }
 
 .mono {
@@ -145,8 +136,8 @@ mark,
 }
 
 kbd {
-  font: 500 10.5px/1 var(--mono);
-  padding: 2px 5px 1px;
+  font: 500 11px/1 var(--mono);
+  padding: 2px 6px;
   border: 1px solid var(--line-2);
   border-bottom-width: 2px;
   border-radius: 3px;
@@ -162,17 +153,17 @@ kbd {
   justify-content: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-2);
   border-radius: 3px;
   background: transparent;
   color: var(--paper);
-  font: 600 13.5px/1 var(--ui);
-  letter-spacing: -0.005em;
+  font: 500 14px/1 var(--ui);
+  letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.08s;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.12s var(--ease);
   user-select: none;
 }
 .btn:hover {
@@ -180,7 +171,7 @@ kbd {
   border-color: #4a473f;
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 .btn:disabled,
 .btn[aria-disabled='true'] {
@@ -196,15 +187,11 @@ kbd {
   background: var(--hl);
   border-color: var(--hl);
   color: var(--hl-ink);
-  font-weight: 750;
-  box-shadow: 0 2px 0 #a88c00;
+  font-weight: 600;
 }
 .btn.primary:hover:not(:disabled) {
   background: var(--hl-2);
   border-color: var(--hl-2);
-}
-.btn.primary:active:not(:disabled) {
-  box-shadow: 0 1px 0 #a88c00;
 }
 
 .btn.paper {
@@ -234,13 +221,13 @@ kbd {
 }
 
 .btn.sm {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12.5px;
-  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  gap: 8px;
 }
 .btn.lg {
-  height: 46px;
+  height: 44px;
   padding: 0 20px;
   font-size: 15px;
 }
@@ -249,7 +236,7 @@ kbd {
   padding: 0;
 }
 .btn.icon.sm {
-  width: 30px;
+  width: 32px;
 }
 .btn.block {
   width: 100%;
@@ -268,11 +255,11 @@ kbd {
   background: var(--bg-deep);
   border: 1px solid var(--line-2);
   border-radius: 3px;
-  padding: 9px 11px;
+  padding: 8px 12px;
   color: var(--paper);
   font-size: 14px;
-  line-height: 1.45;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  line-height: 1.5;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .field::placeholder,
 .area::placeholder {
@@ -300,18 +287,18 @@ kbd {
   background: var(--panel);
 }
 
+/* a field's name: sentence case in the interface type, secondary text */
 .label {
   display: block;
-  font: 500 10.5px/1.2 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 7px;
+  font: 500 13px/16px var(--ui);
+  letter-spacing: 0;
+  color: var(--paper-2);
+  margin-bottom: 8px;
 }
 
 .hint {
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -327,12 +314,12 @@ kbd {
   border: 0;
   background: transparent;
   color: var(--paper-2);
-  padding: 0 11px;
-  height: 30px;
-  font: 600 12.5px/1 var(--ui);
+  padding: 0 12px;
+  height: 32px;
+  font: 500 13px/1 var(--ui);
   cursor: pointer;
   border-right: 1px solid var(--line);
-  transition: background 0.12s, color 0.12s;
+  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
 }
 .seg > button:last-child {
   border-right: 0;
@@ -354,10 +341,10 @@ kbd {
 .switch {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   cursor: pointer;
   user-select: none;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .switch input {
   appearance: none;
@@ -427,16 +414,16 @@ input[type='range']::-moz-range-thumb {
 
 /* ---------- chips ---------- */
 
+/* status and tags: quiet mono text in a hairline box, sentence case */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font: 500 10px/1 var(--mono);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  padding: 4px 6px 3px;
+  gap: 4px;
+  font: 400 11px/1 var(--mono);
+  letter-spacing: 0;
+  padding: 4px 8px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 3px;
   color: var(--paper-2);
   white-space: nowrap;
 }
@@ -456,9 +443,10 @@ input[type='range']::-moz-range-thumb {
   border-color: var(--paper);
   color: var(--bg);
 }
+/* written by AI: said in words, not in a colour of its own */
 .chip.ai {
-  border-color: #6b5cff;
-  color: #b7afff;
+  border-color: var(--line-2);
+  color: var(--paper-2);
 }
 
 .dot {
@@ -486,20 +474,22 @@ input[type='range']::-moz-range-thumb {
 
 /* ---------- page scaffolding ---------- */
 
+/* pages fill the window, however wide; text keeps a readable measure of its own */
 .page {
-  padding: 34px 40px 80px;
-  max-width: 1400px;
+  padding: 32px clamp(24px, 3vw, 64px) 80px;
+  width: 100%;
+  max-width: none;
 }
 .page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 30px;
+  margin-bottom: 32px;
 }
 .page-title {
-  font-size: clamp(34px, 4.2vw, 54px);
-  margin: 6px 0 0;
+  font-size: clamp(30px, 3vw, 40px);
+  margin: 8px 0 0;
 }
 .page-sub {
   color: var(--paper-2);
@@ -511,7 +501,7 @@ input[type='range']::-moz-range-thumb {
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .wrap {
   flex-wrap: wrap;
@@ -521,7 +511,7 @@ input[type='range']::-moz-range-thumb {
   min-width: 0;
 }
 .stack > * + * {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .sr-only {
   position: absolute;
@@ -530,6 +520,45 @@ input[type='range']::-moz-range-thumb {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ---------- tooltip (v-tip) ---------- */
+
+.ui-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 120;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: var(--raise);
+  color: var(--paper);
+  font: 500 12px/16px var(--ui);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s var(--ease), visibility 0s linear 0.16s;
+}
+.ui-tip.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.16s var(--ease);
+}
+.ui-tip-keys {
+  display: inline-flex;
+  gap: 2px;
+}
+.ui-tip kbd {
+  padding: 1px 4px;
+  font-size: 10px;
+  color: var(--paper-2);
+  background: var(--bg);
 }
 
 /* ---------- motion ---------- */

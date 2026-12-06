@@ -4,6 +4,7 @@ import { providerLabel } from '../../shared/ai'
 import { defaultTextStyle } from '../../shared/brand'
 import { writeCopy } from '../../shared/copy'
 import { applyCopy, langName } from '../../shared/copy/lang'
+import { needsTranslation } from '../../shared/copy/language'
 import { detectPhotoRegion, scaleRect } from '../../shared/detect'
 import { estimateFocus } from '../../shared/focus'
 import { isLight } from '../../shared/color'
@@ -65,11 +66,28 @@ function aiNote(w: AiWrite, first: AiPlan): string {
   return `${providerLabel(first.provider)} (${first.model}) gagal: ${w.firstError}. Judul dan caption ditulis oleh cadangannya, ${by}${both}.`
 }
 
-async function writeCopyFor(source: PostSource, img: Image | null, seed: number): Promise<{ copy: CopyResult; notes: string[] }> {
+async function writeCopyFor(source: PostSource, img: Image | null, seed: number): Promise<{ copy: CopyResult; notes: string[]; translatedFrom?: string }> {
   const brand = await readBrand()
   const notes: string[] = []
   const cfg = aiConfig()
   const plan = brand.ai === 'auto' ? planAi(brand, cfg) : null
+  // a description in another language (a page from Japan, an English news post): translated as it is, so the
+  // headline and caption say what the source says, in the page's language
+  const text = source.text?.trim() ?? ''
+  const foreign = text && brand.autoTranslate ? needsTranslation(text, brand.copyLang) : null
+  if (plan && foreign) {
+    try {
+      const done = await withFallback(plan, brand, cfg, p => aiTranslate({ title: '', description: text }, brand, p, brand.copyLang))
+      const from = done.value.from || foreign.name || 'asing'
+      const by = `${providerLabel(done.plan.provider)} (${done.plan.model})`
+      notes.push(`Deskripsinya berbahasa ${from}, diterjemahkan ke bahasa ${langName(brand.copyLang)} oleh ${by}${done.firstError ? ` (pilihan pertama gagal: ${done.firstError})` : ''}. Teks aslinya ada di bagian Terjemahkan.`)
+      return { copy: done.value.copy, notes, translatedFrom: from }
+    } catch (err) {
+      notes.push(`Terjemahan otomatis gagal (${providerLabel(plan.provider)}: ${aiErrorText(err)}); judul dan caption ditulis ulang oleh AI.`)
+    }
+  } else if (foreign && !plan && foreign.code !== 'en') {
+    notes.push(`Deskripsinya berbahasa ${foreign.name || 'asing'}. Terjemahan otomatis butuh AI (Atur → Penulis AI).`)
+  }
   if (plan) {
     try {
       const w = await aiCopyWithFallback(source, brand, img, plan, cfg)
@@ -129,7 +147,7 @@ export async function importPost(input: ImportInput): Promise<PostDoc> {
   if (a.ocr) source.ocr = a.ocr
 
   const seed = newSeed()
-  const { copy, notes: copyNotes } = await writeCopyFor(source, img, seed)
+  const { copy, notes: copyNotes, translatedFrom } = await writeCopyFor(source, img, seed)
   notes.push(...copyNotes)
   if (!copy.headlines.length) notes.push('Tidak ada teks sumber: tulis judulnya sendiri di kolom Judul.')
 
@@ -156,6 +174,7 @@ export async function importPost(input: ImportInput): Promise<PostDoc> {
       category: copy.category,
       label: copy.label,
       copyMode: copy.mode,
+      ...(translatedFrom ? { translatedFrom } : {}),
       text: defaultTextStyle(brand),
       credit,
       status: 'draft',

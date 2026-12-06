@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { list, dismiss } = useToasts()
+// a one-sentence message reads like a caption: without its full stop; longer messages keep their punctuation
+const shortText = (s: string) => (/[.!?]\s/.test(s.trim()) ? s : s.replace(/\.\s*$/, ''))
 </script>
 
 <template>
@@ -7,7 +9,7 @@ const { list, dismiss } = useToasts()
     <TransitionGroup name="toast">
       <div v-for="t in list" :key="t.id" class="toast" :class="t.kind">
         <UiIcon :name="t.kind === 'ok' ? 'check' : t.kind === 'err' ? 'alert' : 'text'" :size="16" class="ic" />
-        <p>{{ t.text }}</p>
+        <p>{{ shortText(t.text) }}</p>
         <button v-if="t.action" class="btn sm" @click="t.action.run(); dismiss(t.id)">{{ t.action.label }}</button>
         <button class="x" aria-label="Tutup" @click="dismiss(t.id)"><UiIcon name="x" :size="14" /></button>
       </div>
@@ -18,24 +20,24 @@ const { list, dismiss } = useToasts()
 <style scoped>
 .toasts {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 24px;
+  bottom: 24px;
   z-index: 90;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(440px, calc(100vw - 44px));
+  width: min(440px, calc(100vw - 48px));
 }
 .toast {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 12px 12px 14px;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
   background: var(--paper);
   color: var(--bg);
-  border-radius: 3px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  border-left: 5px solid var(--bg);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border-left: 4px solid var(--bg);
 }
 .toast.ok {
   border-left-color: var(--hl);
@@ -51,9 +53,9 @@ const { list, dismiss } = useToasts()
 .toast p {
   margin: 0;
   flex: 1;
-  font-size: 13.5px;
-  line-height: 1.45;
-  font-weight: 520;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
 }
 .ic {
   margin-top: 1px;
@@ -78,14 +80,14 @@ const { list, dismiss } = useToasts()
 }
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.25s var(--ease);
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
 }
 .toast-enter-from {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(8px);
 }
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(30px);
+  transform: translateY(8px);
 }
 </style>

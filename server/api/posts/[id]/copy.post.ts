@@ -3,6 +3,13 @@
 import { rewriteCaption, sourceLang } from '../../../../shared/copy'
 import { applyCopy, langName, postLang } from '../../../../shared/copy/lang'
 import { newSeed } from '../../../../shared/random'
+import type { PostDoc } from '../../../../shared/types'
+
+/** Copy written anew is no longer a translation of the source. */
+function withoutTranslation(p: PostDoc): PostDoc {
+  const { translatedFrom: _, ...rest } = p
+  return rest
+}
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id') ?? ''
@@ -27,12 +34,13 @@ export default defineEventHandler(async (event) => {
     }
     if (part === 'caption') {
       const { caption, hashtags } = rewriteCaption(post.source, await readBrand(), seed)
-      return updatePost(id, p => ({ ...p, caption, hashtags }))
+      return updatePost(id, p => ({ ...withoutTranslation(p), caption, hashtags }))
     }
   }
 
   const { copy } = await recopy(post, mode, seed, lang)
-  return updatePost(id, (p) => {
+  return updatePost(id, (cur) => {
+    const p = withoutTranslation(cur)
     // everything (AI): both languages are new
     if (part === 'all' && mode === 'ai') return applyCopy(p, copy)
     const next = { ...p, copyMode: copy.mode }
