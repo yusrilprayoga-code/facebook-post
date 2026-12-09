@@ -97,8 +97,9 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
+const confirm = useConfirmDialog()
 async function replan(mode: 'ai' | 'offline') {
-  if (state.value?.saved && !window.confirm(mode === 'ai'
+  if (state.value?.saved && !await confirm(mode === 'ai'
     ? 'Naskah video fakta, ide produk, dan caption akan ditulis ulang oleh AI. Tampilan, naskah rekam, dan rekamanmu tetap. Lanjut?'
     : 'Naskah video fakta, ide produk, dan caption dibuat ulang tanpa AI. Lanjut?')) return
   if (await ed.replan(mode)) sel.value = 0

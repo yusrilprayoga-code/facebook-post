@@ -90,10 +90,11 @@ function fullscreen() {
 
 // ---------- the filming script ----------
 
+const confirm = useConfirmDialog()
 async function rewrite(mode: 'ai' | 'offline', format?: ShootFormat) {
   const d = doc.value
   if (!d) return
-  if (d.shoot.shots.length && !window.confirm(mode === 'ai'
+  if (d.shoot.shots.length && !await confirm(mode === 'ai'
     ? 'Naskah rekam akan ditulis ulang oleh AI. Lanjut?'
     : 'Naskah rekam diganti dengan template baru. Lanjut?')) return
   await ed.writeShoot(mode, format ?? d.shoot.format, d.shoot.question, d.shoot.keyword)

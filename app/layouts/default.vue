@@ -122,6 +122,7 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
     <ToastHost />
+    <ConfirmDialog />
   </div>
 </template>
 

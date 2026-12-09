@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// One post (or sky event) as three kinds of TikTok video: the fact video (paper collage, never with the yellow cart),
-// the cart video (the creator's own footage of the real product, filmed from a script, with fact cards on top), and
-// the animated video (made by the secret-animation pipeline through the production queue, never with the cart).
+// One post (or sky event) as four kinds of TikTok video: the fact video (paper collage, never with the yellow cart),
+// the cart video (the creator's own footage of the real product, filmed from a script, with fact cards on top), the
+// animated video (made by the secret-animation pipeline through the production queue, never with the cart), and the
+// motion video (the creator's own video with UI motion graphics on the beat of a song, through the same queue).
 import '~/assets/css/video-editor.css'
 
 const route = useRoute()
@@ -13,14 +14,15 @@ const { state, doc, saving } = editor
 const { load } = useBrand()
 const failed = ref('')
 
-type Tab = 'fakta' | 'keranjang' | 'animasi'
+type Tab = 'fakta' | 'keranjang' | 'animasi' | 'motion'
 const tab = computed<Tab>({
-  get: () => (route.query.tab === 'keranjang' || route.query.tab === 'animasi' ? route.query.tab : 'fakta'),
+  get: () => (route.query.tab === 'keranjang' || route.query.tab === 'animasi' || route.query.tab === 'motion' ? route.query.tab : 'fakta'),
   set: (v) => {
     router.replace({ query: { ...route.query, tab: v === 'fakta' ? undefined : v } })
   },
 })
 const { list: anims, refresh: refreshAnims } = useAnimations(id)
+const { list: motions, refresh: refreshMotions } = useMotion(id)
 
 onMounted(async () => {
   try {
@@ -29,8 +31,9 @@ onMounted(async () => {
   } catch (err) {
     failed.value = apiError(err)
   }
-  // only for the count on its tab: the tab reads them itself
+  // only for the counts on their tabs: the tabs read them themselves
   refreshAnims().catch(() => undefined)
+  refreshMotions().catch(() => undefined)
 })
 
 onBeforeUnmount(() => editor.dispose())
@@ -66,6 +69,10 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
               <b><UiIcon name="layers" :size="15" /> Video animasi</b>
               <small>secret-animation · tanpa keranjang · {{ anims?.items.length ?? 0 }} video</small>
             </button>
+            <button role="tab" :aria-selected="tab === 'motion'" :class="{ on: tab === 'motion' }" @click="tab = 'motion'">
+              <b><UiIcon name="cursor" :size="15" /> Video motion</b>
+              <small>videomu + UI ikut ketukan · {{ motions?.items.length ?? 0 }} video</small>
+            </button>
           </div>
           <span class="save mono" :class="{ on: saving }">{{ saving ? 'menyimpan…' : state.saved ? 'tersimpan' : 'draf baru' }}</span>
         </div>
@@ -94,7 +101,8 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
 
       <VideoFaktaTab v-if="tab === 'fakta'" />
       <VideoKeranjangTab v-else-if="tab === 'keranjang'" />
-      <VideoAnimasiTab v-else />
+      <VideoAnimasiTab v-else-if="tab === 'animasi'" />
+      <VideoMotionTab v-else />
     </template>
   </div>
 </template>

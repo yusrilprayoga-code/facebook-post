@@ -57,8 +57,9 @@ function pickCard(i: number) {
 const withAudio = computed(() => clips.value.some(x => x.audio))
 const allHeard = computed(() => !!clips.value.length && clips.value.every(x => x.words || !x.audio))
 const anyWords = computed(() => clips.value.some(x => x.words?.length))
-function makeSubs() {
-  if (allHeard.value && !window.confirm('Gemini mendengarkan ulang semua rekaman. Subtitle yang sudah kamu koreksi akan ditimpa. Lanjut?')) return
+const confirm = useConfirmDialog()
+async function makeSubs() {
+  if (allHeard.value && !await confirm('Gemini mendengarkan ulang semua rekaman. Subtitle yang sudah kamu koreksi akan ditimpa. Lanjut?')) return
   ed.subtitle(true, allHeard.value)
 }
 </script>

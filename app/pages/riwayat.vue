@@ -5,10 +5,14 @@ import type { PostDoc, PostStatus } from '~~/shared/types'
 const { brand, load } = useBrand()
 const { refresh: refreshStatus } = useStudioStatus()
 const toast = useToasts()
+const confirm = useConfirmDialog()
 const posts = ref<PostDoc[] | null>(null)
 const filter = ref<'semua' | PostStatus>('semua')
 const q = ref('')
 const tplFilter = ref('')
+const selectionMode = ref(false)
+const selectedIds = ref<string[]>([])
+const deletingSelected = ref(false)
 
 onMounted(async () => {
   try {
@@ -31,6 +35,25 @@ function matches(p: PostDoc, query: string): boolean {
 const shown = computed(() =>
   (posts.value ?? []).filter(p => (filter.value === 'semua' || p.status === filter.value) && (!tplFilter.value || p.templateId === tplFilter.value) && (!q.value.trim() || matches(p, q.value))),
 )
+const allShownSelected = computed(() => shown.value.length > 0 && shown.value.every(p => selectedIds.value.includes(p.id)))
+
+function toggleSelectionMode() {
+  selectionMode.value = !selectionMode.value
+  selectedIds.value = []
+}
+
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value.includes(id)
+    ? selectedIds.value.filter(selected => selected !== id)
+    : [...selectedIds.value, id]
+}
+
+function toggleShownSelection() {
+  const visibleIds = shown.value.map(p => p.id)
+  selectedIds.value = allShownSelected.value
+    ? selectedIds.value.filter(id => !visibleIds.includes(id))
+    : [...new Set([...selectedIds.value, ...visibleIds])]
+}
 
 async function toggleUploaded(p: PostDoc) {
   const status: PostStatus = p.status === 'diunggah' ? (p.exportedFile ? 'diekspor' : 'draft') : 'diunggah'
@@ -44,13 +67,51 @@ async function toggleUploaded(p: PostDoc) {
 }
 
 async function remove(p: PostDoc) {
-  if (!window.confirm(`Hapus "${plainHeadline(p).slice(0, 60) || 'post ini'}"? Foto impornya ikut dihapus; file di output/ tetap ada.`)) return
+  if (!await confirm(`Hapus "${plainHeadline(p).slice(0, 60) || 'post ini'}"? Foto impornya ikut dihapus; file di output/ tetap ada.`, { confirmText: 'Hapus post', destructive: true })) return
   try {
     await $fetch(`/api/posts/${p.id}`, { method: 'DELETE' })
     posts.value = (posts.value ?? []).filter(x => x.id !== p.id)
+    selectedIds.value = selectedIds.value.filter(id => id !== p.id)
     refreshStatus()
   } catch (err) {
     toast.err(apiError(err))
+  }
+}
+
+async function removeSelected() {
+  if (!selectedIds.value.length || deletingSelected.value) return
+  const count = selectedIds.value.length
+  if (!await confirm(
+    `Hapus ${count} post yang dipilih? Foto impor ikut dihapus jika tidak dipakai post lain; file di output/ tetap ada.`,
+    { confirmText: `Hapus ${count} post`, destructive: true },
+  )) return
+
+  const chosen = (posts.value ?? []).filter(p => selectedIds.value.includes(p.id))
+  if (!chosen.length) return
+  deletingSelected.value = true
+  const deleted = new Set<string>()
+  const failures: string[] = []
+  try {
+    for (const p of chosen) {
+      try {
+        await $fetch(`/api/posts/${p.id}`, { method: 'DELETE' })
+        deleted.add(p.id)
+      } catch (err) {
+        failures.push(`${plainHeadline(p).slice(0, 40) || p.id}: ${apiError(err)}`)
+      }
+    }
+
+    posts.value = (posts.value ?? []).filter(p => !deleted.has(p.id))
+    selectedIds.value = selectedIds.value.filter(id => !deleted.has(id))
+    if (deleted.size) refreshStatus()
+    if (failures.length) {
+      toast.err(`${deleted.size} post dihapus; ${failures.length} gagal. ${failures.join(' · ')}`)
+    } else {
+      toast.ok(`${deleted.size} post dihapus.`)
+      toggleSelectionMode()
+    }
+  } finally {
+    deletingSelected.value = false
   }
 }
 
@@ -67,7 +128,12 @@ async function openOutput() {
         <h1 class="display page-title">Semua post</h1>
         <p class="page-sub">Draf, yang sudah diekspor, dan yang sudah diunggah. Tandai "diunggah" setelah posting supaya antrean tetap rapi.</p>
       </div>
-      <button class="btn" @click="openOutput"><UiIcon name="folder" :size="16" /> Buka folder output</button>
+      <div class="head-actions">
+        <button class="btn" :aria-pressed="selectionMode" :disabled="deletingSelected" @click="toggleSelectionMode">
+          <UiIcon :name="selectionMode ? 'x' : 'check'" :size="16" /> {{ selectionMode ? 'Batal pilih' : 'Pilih post' }}
+        </button>
+        <button class="btn" @click="openOutput"><UiIcon name="folder" :size="16" /> Buka folder output</button>
+      </div>
     </header>
 
     <div class="filters">
@@ -83,15 +149,33 @@ async function openOutput() {
       <input v-model="q" class="field search" type="search" placeholder="Cari judul, caption, link">
     </div>
 
+    <div v-if="selectionMode" class="selection-bar" role="group" aria-label="Aksi post terpilih">
+      <label class="select-all">
+        <input type="checkbox" :checked="allShownSelected" :disabled="!shown.length || deletingSelected" @change="toggleShownSelection">
+        Pilih semua yang tampil
+      </label>
+      <span class="selection-count" aria-live="polite">{{ selectedIds.length }} dipilih</span>
+      <button class="btn danger" :disabled="!selectedIds.length || deletingSelected" @click="removeSelected">
+        <UiIcon :name="deletingSelected ? 'refresh' : 'trash'" :size="16" :class="{ spin: deletingSelected }" />
+        {{ deletingSelected ? 'Menghapus…' : 'Hapus dipilih' }}
+      </button>
+    </div>
+
     <p v-if="posts && !shown.length" class="empty">{{ posts.length ? 'Tidak ada post yang cocok.' : 'Belum ada post. Mulai dari Studio.' }}</p>
 
     <div v-if="brand" class="grid">
       <PostCard v-for="p in shown" :key="p.id" :post="p" :brand="brand">
         <template #actions>
-          <button class="ic" :class="{ on: p.status === 'diunggah' }" :title="p.status === 'diunggah' ? 'Batalkan tanda diunggah' : 'Tandai sudah diunggah'" @click="toggleUploaded(p)">
-            <UiIcon name="check" :size="14" />
-          </button>
-          <button class="ic del" title="Hapus" @click="remove(p)"><UiIcon name="trash" :size="14" /></button>
+          <label v-if="selectionMode" class="select-post">
+            <input type="checkbox" :checked="selectedIds.includes(p.id)" :disabled="deletingSelected" :aria-label="`Pilih ${plainHeadline(p) || 'post'}`" @change="toggleSelected(p.id)">
+            Pilih
+          </label>
+          <template v-else>
+            <button class="ic" :class="{ on: p.status === 'diunggah' }" :title="p.status === 'diunggah' ? 'Batalkan tanda diunggah' : 'Tandai sudah diunggah'" @click="toggleUploaded(p)">
+              <UiIcon name="check" :size="14" />
+            </button>
+            <button class="ic del" title="Hapus" @click="remove(p)"><UiIcon name="trash" :size="14" /></button>
+          </template>
         </template>
       </PostCard>
     </div>
@@ -105,6 +189,43 @@ async function openOutput() {
   align-items: center;
   gap: 10px;
   margin-bottom: 34px;
+}
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: -16px 0 28px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.select-all,
+.select-post {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.select-all input,
+.select-post input {
+  accent-color: var(--hl);
+}
+.selection-count {
+  flex: 1;
+  color: var(--paper-2);
+  font: 12px var(--mono);
+}
+.selection-bar .btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 .seg .n {
   margin-left: 5px;

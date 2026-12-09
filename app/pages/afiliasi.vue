@@ -12,6 +12,7 @@ import type { Shot } from '~~/shared/video/types'
 
 const { brand, load } = useBrand()
 const toast = useToasts()
+const confirm = useConfirmDialog()
 const data = ref<AffiliateState | null>(null)
 const tab = ref<'papan' | 'etalase' | 'rekam' | 'hasil'>('papan')
 const busy = ref('') // '' | 'plan' | 'ai' | 'render' | an item id
@@ -85,7 +86,7 @@ async function makePlan() {
 async function writeAllWithAi() {
   const items = column('naskah').filter(i => !i.missing && !i.stale && !i.clips)
   if (!items.length) return
-  if (!window.confirm(`Naskah rekam ${items.length} video ditulis ulang oleh AI, satu per satu. Lanjut?`)) return
+  if (!await confirm(`Naskah rekam ${items.length} video ditulis ulang oleh AI, satu per satu. Lanjut?`)) return
   busy.value = 'ai'
   aiProgress.value = { done: 0, total: items.length }
   let failed = 0
@@ -120,7 +121,7 @@ async function patch(i: PlanItemView, body: { day?: string; posted?: boolean }) 
 }
 
 async function removeItem(i: PlanItemView) {
-  if (!window.confirm('Keluarkan video ini dari rencana? Naskah dan rekamannya tetap ada di menu Video.')) return
+  if (!await confirm('Keluarkan video ini dari rencana? Naskah dan rekamannya tetap ada di menu Video.', { confirmText: 'Keluarkan video', destructive: true })) return
   const r = await run(i.id, () => $fetch<AffiliateState>(`/api/afiliasi/rencana/${i.id}`, { method: 'DELETE' }))
   if (r) data.value = r
 }
@@ -276,9 +277,9 @@ function addProduct(p?: ShelfProduct) {
   saveShelf()
 }
 
-function removeProduct(i: number) {
+async function removeProduct(i: number) {
   const p = shelf.value[i]
-  if (!p || (p.name && !window.confirm(`Hapus "${p.name}" dari etalase?`))) return
+  if (!p || (p.name && !await confirm(`Hapus "${p.name}" dari etalase?`, { confirmText: 'Hapus produk', destructive: true }))) return
   shelf.value.splice(i, 1)
   saveShelf()
 }

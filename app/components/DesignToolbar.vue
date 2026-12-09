@@ -126,8 +126,9 @@ async function pick(e: Event, replace: boolean) {
   }
 }
 
-function backToTemplate() {
-  if (!window.confirm('Kembali ke template? Editan bebas di gambar ini dihapus (masih bisa diurungkan selama halaman ini terbuka).')) return
+const confirm = useConfirmDialog()
+async function backToTemplate() {
+  if (!await confirm('Kembali ke template? Editan bebas di gambar ini dihapus (masih bisa diurungkan selama halaman ini terbuka).')) return
   ed.reset()
 }
 

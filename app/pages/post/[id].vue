@@ -135,8 +135,9 @@ const design = createDesignEditor({
 provide(DESIGN_EDITOR, design)
 watch(() => post.value?.id, () => design.stop())
 
-function backToTemplate() {
-  if (!window.confirm('Kembali ke template? Editan bebas di gambar ini dihapus.')) return
+const confirm = useConfirmDialog()
+async function backToTemplate() {
+  if (!await confirm('Kembali ke template? Editan bebas di gambar ini dihapus.', { confirmText: 'Kembali ke template' })) return
   design.reset()
 }
 
@@ -280,7 +281,7 @@ const strip = computed(() => {
 async function variant(mode: 'next' | 'knobs' | 'template', templateId?: string) {
   if (!post.value || busy.variant) return
   if (mode === 'template' && templateId === post.value.templateId) return
-  if (post.value.design && !window.confirm('Ganti tampilan? Editan bebas di gambar ini dihapus dan gambar memakai template lagi.')) return
+  if (post.value.design && !await confirm('Ganti tampilan? Editan bebas di gambar ini dihapus dan gambar memakai template lagi.')) return
   design.stop()
   await flushSave()
   busy.variant = mode === 'template' ? (templateId as string) : mode
@@ -497,7 +498,7 @@ const nextDraft = computed(() => {
 
 async function removePost() {
   if (!post.value || busy.remove) return
-  if (!window.confirm('Hapus post ini? Foto yang diimpor ikut dihapus dari data/. File di output/ tetap ada.')) return
+  if (!await confirm('Hapus post ini? Foto yang diimpor ikut dihapus dari data/. File di output/ tetap ada.', { confirmText: 'Hapus post', destructive: true })) return
   busy.remove = true
   pending = null
   clearTimeout(timer)

@@ -12,6 +12,7 @@ import type { AiProvider, Brand, PostDoc } from '~~/shared/types'
 const { brand, load, save } = useBrand()
 const { status, refresh } = useStudioStatus()
 const toast = useToasts()
+const confirm = useConfirmDialog()
 
 const form = ref<Brand | null>(null)
 const tagText = ref('')
@@ -173,7 +174,7 @@ async function openOutput() {
   await $fetch('/api/open-output', { method: 'POST', body: {} }).catch(err => toast.err(apiError(err)))
 }
 
-onBeforeRouteLeave(() => (dirty.value ? window.confirm('Ada perubahan yang belum disimpan. Tinggalkan halaman?') : true))
+onBeforeRouteLeave(() => (dirty.value ? confirm('Ada perubahan yang belum disimpan. Tinggalkan halaman?', { confirmText: 'Tinggalkan halaman' }) : true))
 </script>
 
 <template>

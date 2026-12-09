@@ -1,15 +1,30 @@
 <script setup lang="ts">
 // Video TikTok: each post becomes two videos. The fact video (paper collage, for reach, never with the cart) and
 // the cart video (the creator's own footage of the real product, filmed from a script, with fact cards on top).
-// Sky events ("momen") come ready-made, with a night sky the studio draws itself.
+// Sky events ("momen") come ready-made, with a night sky the studio draws itself. Animated videos (made by the
+// secret-animation pipeline) come from a post's third tab, or with no post at all from "Video animasi baru", where
+// the creator uploads their own voice-over. Motion videos (the creator's own video with UI motion graphics on the
+// beat of a song) come from a post's fourth tab, or from "Video motion baru".
+import { ANIM_STAGE_TEXT, animPage } from '~~/shared/animasi'
+import type { AnimFile, AnimList, AnimView } from '~~/shared/animasi'
 import type { VideoList } from '~~/shared/api'
+import { MOTION_STAGE_TEXT, MOTION_STYLES, motionPage } from '~~/shared/motion'
+import type { MotionList, MotionView } from '~~/shared/motion'
 
 const { brand, load } = useBrand()
 const toast = useToasts()
 const data = ref<VideoList | null>(null)
+const anims = ref<AnimView[]>([])
+const motions = ref<MotionView[]>([])
 const q = ref('')
 
 onMounted(async () => {
+  $fetch<AnimList>('/api/animasi').then((r) => {
+    anims.value = r.items
+  }).catch(() => undefined)
+  $fetch<MotionList>('/api/motion').then((r) => {
+    motions.value = r.items
+  }).catch(() => undefined)
   try {
     await load()
     data.value = await $fetch<VideoList>('/api/video')
@@ -25,6 +40,18 @@ const shown = computed(() => {
 })
 const withVideo = computed(() => Object.values(data.value?.videos ?? {}).filter(v => v.renders + v.cartRenders > 0).length)
 const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })
+
+// each finished video shows its cover (hasil-render/<id>/<name>.cover.jpg); while it renders, the newest finished
+// frame; before that, nothing but an icon. ?v= follows the folder's last change, so a new cover is not cached away.
+function thumb(api: 'animasi' | 'motion', v: { id: string; files: AnimFile[]; updated: string | null; progress: { preview: number | null } | null }): string | null {
+  const cover = v.files.find(f => f.role === 'cover')
+  if (cover) return `/api/${api}/${v.id}/file/${encodeURIComponent(cover.name)}?v=${encodeURIComponent(v.updated ?? '')}`
+  if (v.progress?.preview) return `/api/${api}/${v.id}/proses?t=${v.progress.preview}`
+  return null
+}
+const animThumb = (a: AnimView) => thumb('animasi', a)
+const motionThumb = (m: MotionView) => thumb('motion', m)
+const motionLook = (m: MotionView) => (m.options.style === 'ui' ? `${m.options.states.length} state` : (MOTION_STYLES.find(s => s.id === m.options.style)?.label ?? m.options.style))
 </script>
 
 <template>
@@ -32,11 +59,22 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
     <header class="page-head">
       <div>
         <p class="slug">Video TikTok</p>
-        <h1 class="display page-title">Satu fakta, <span class="mark">dua video</span></h1>
+        <h1 class="display page-title">Satu fakta, <span class="mark">tiga video</span></h1>
         <p class="page-sub">
           Video fakta untuk menambah pengikut, tanpa keranjang. Video keranjang kamu rekam sendiri dengan produk asli dari
-          naskah yang ditulis studio, lalu studio menaruh kartu fakta di atasnya.
+          naskah yang ditulis studio, lalu studio menaruh kartu fakta di atasnya. Video animasi dibuat Claude Code dengan
+          secret-animation, dari post atau dari VO-mu sendiri.
         </p>
+      </div>
+      <div class="head-act">
+        <NuxtLink v-tip="'Upload VO-mu, lalu Claude Code membuat animasinya mengikuti suaramu'" to="/video/animasi" class="btn primary lg">
+          <UiIcon name="mic" :size="18" /> Video animasi baru
+        </NuxtLink>
+        <p class="hint">Dari VO sendiri, tanpa post: cerita umum, iklan, atau fakta.</p>
+        <NuxtLink v-tip="'Upload videomu, lalu Claude Code menyuntingnya dengan motion graphics: ilustrasi penuh layar, tulisan di belakangmu, transisi, dan subtitle'" to="/video/motion" class="btn lg">
+          <UiIcon name="cursor" :size="18" /> Video motion baru
+        </NuxtLink>
+        <p class="hint">Videomu + motion graphics yang menjelaskan isinya.</p>
       </div>
     </header>
 
@@ -72,6 +110,44 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
       <UiIcon name="alert" :size="16" /> ffmpeg belum ditemukan, jadi video belum bisa dirender (naskah dan pratinjau tetap jalan).
       Pasang dengan <code>winget install ffmpeg</code>, lalu jalankan ulang studio.
     </p>
+
+    <template v-if="anims.length">
+      <h2 class="slug slug-rule sec">Video animasi · {{ anims.length }}</h2>
+      <div class="anims">
+        <NuxtLink v-for="a in anims" :key="a.id" :to="animPage(a.postId)" class="anim">
+          <span class="cover">
+            <img v-if="animThumb(a)" :src="animThumb(a) ?? undefined" alt="" loading="lazy">
+            <UiIcon v-else name="film" :size="18" />
+          </span>
+          <span class="abody">
+            <span class="top"><b class="mono">{{ a.id }}</b><span class="t" :title="a.title">{{ a.title }}</span></span>
+            <span class="bottom">
+              <span class="chip" :class="{ diekspor: a.stage === 'siap' }">{{ ANIM_STAGE_TEXT[a.stage] }}</span>
+              <small class="mono muted">{{ a.vo ? 'VO sendiri · ' : '' }}{{ timeAgo(a.createdAt) }}</small>
+            </span>
+          </span>
+        </NuxtLink>
+      </div>
+    </template>
+
+    <template v-if="motions.length">
+      <h2 class="slug slug-rule sec">Video motion · {{ motions.length }}</h2>
+      <div class="anims">
+        <NuxtLink v-for="m in motions" :key="m.id" :to="motionPage(m.postId)" class="anim">
+          <span class="cover">
+            <img v-if="motionThumb(m)" :src="motionThumb(m) ?? undefined" alt="" loading="lazy">
+            <UiIcon v-else name="cursor" :size="18" />
+          </span>
+          <span class="abody">
+            <span class="top"><b class="mono">{{ m.id }}</b><span class="t" :title="m.title">{{ m.title }}</span></span>
+            <span class="bottom">
+              <span class="chip" :class="{ diekspor: m.stage === 'siap' }">{{ MOTION_STAGE_TEXT[m.stage] }}</span>
+              <small class="mono muted">{{ motionLook(m) }} · {{ timeAgo(m.createdAt) }}</small>
+            </span>
+          </span>
+        </NuxtLink>
+      </div>
+    </template>
 
     <template v-if="data?.moments.length">
       <h2 class="slug slug-rule sec">Momen fenomena alam · siap jadi video</h2>
@@ -194,6 +270,90 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id
 }
 .sec {
   margin: 32px 0 16px;
+}
+/* the page's one primary action, with what it is for under it */
+.head-act {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.head-act .hint {
+  margin: 0;
+}
+.anims {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 8px;
+}
+.anim {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--paper-2);
+  text-decoration: none;
+  transition: border-color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+.anim:hover {
+  border-color: var(--line-2);
+  background: var(--panel-2);
+}
+/* the video's cover, 9:16 like the video itself */
+.anim .cover {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 9 / 16;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-deep);
+  color: var(--muted);
+}
+.anim .cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.anim .abody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.anim b {
+  font-weight: 500;
+  color: var(--paper);
+}
+.anim .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--paper);
+}
+.anim .top,
+.anim .bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.anim .bottom {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.anim small {
+  font-size: 11px;
+  white-space: nowrap;
 }
 .moments {
   display: grid;

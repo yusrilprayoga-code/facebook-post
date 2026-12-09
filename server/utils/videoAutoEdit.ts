@@ -113,9 +113,14 @@ export function parseTranscript(text: string, duration: number): Caption[] {
   return normalizeCaptions(Array.isArray(o.segments) ? o.segments : [], duration) ?? []
 }
 
-/** What is said in a clip, in subtitle pieces of at most four words, clip-local seconds. */
-export async function transcribeClip(ffmpeg: string, file: string, duration: number, plan: AiPlan): Promise<Caption[]> {
+/** What is said in a recording, in phrases of at most eight words, seconds from its start. */
+export async function transcribeAudio(ffmpeg: string, file: string, duration: number, plan: AiPlan): Promise<Caption[]> {
   const audio = await clipAudio(ffmpeg, file)
   const answer = await askGeminiAudio(plan, TRANSCRIPT_SYSTEM, `Durasi audio: ${duration.toFixed(1)} detik.`, audio, 'audio/mp3', TRANSCRIPT_SCHEMA)
-  return chunkCaptions(parseTranscript(answer, duration), 4)
+  return parseTranscript(answer, duration)
+}
+
+/** What is said in a clip, in subtitle pieces of at most four words, clip-local seconds. */
+export async function transcribeClip(ffmpeg: string, file: string, duration: number, plan: AiPlan): Promise<Caption[]> {
+  return chunkCaptions(await transcribeAudio(ffmpeg, file, duration, plan), 4)
 }

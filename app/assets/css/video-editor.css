@@ -962,7 +962,7 @@
 .vid-ed .tabs {
   flex: none;
   margin: 0;
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(4, auto);
   max-width: none;
 }
 .vid-ed .tabs button {
@@ -1233,7 +1233,7 @@
   }
 }
 
-/* three kinds of video in the head: on a laptop the tabs keep their names only, so the title keeps its room */
+/* four kinds of video in the head: on a laptop the tabs keep their names only, so the title keeps its room */
 @media (max-width: 1600px) {
   .vid-ed .tabs button small {
     display: none;

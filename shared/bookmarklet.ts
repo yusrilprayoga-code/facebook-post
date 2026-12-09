@@ -16,7 +16,20 @@ const SOURCE = String.raw`
 void (function () {
   var STUDIO = __STUDIO__, KEY = __KEY__;
   var w = window, d = w.document, L = w.location;
-  if (L.origin === STUDIO) { w.alert('Klik tombol ini saat membuka postingan Facebook, bukan di Studio.'); return; }
+  function notice(text) {
+    var host = d.body || d.documentElement, box = d.createElement('div');
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.textContent = text;
+    box.style.position = 'fixed'; box.style.top = '16px'; box.style.right = '16px'; box.style.zIndex = '2147483647';
+    box.style.maxWidth = 'min(420px, calc(100vw - 32px))'; box.style.padding = '14px 18px';
+    box.style.border = '1px solid #625d50'; box.style.borderLeft = '4px solid #ffc800'; box.style.borderRadius = '6px';
+    box.style.background = '#171713'; box.style.color = '#f4efdf'; box.style.boxShadow = '0 8px 28px rgba(0,0,0,.4)';
+    box.style.font = '500 14px/1.5 system-ui,sans-serif'; box.style.whiteSpace = 'normal';
+    host.appendChild(box);
+    w.setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 8000);
+  }
+  if (L.origin === STUDIO) { notice('Klik tombol ini saat membuka postingan Facebook, bukan di Studio.'); return; }
   var host = L.hostname.replace(/^(www|m|web)\./, '');
   var fb = /(^|\.)facebook\.com$/.test(host);
   var POST = /\/(posts|photos?|permalink|videos|reel|share|status|p)\/|\/photo(\.php)?\?|\/permalink\.php|[?&](story_fbid|fbid)=/;
@@ -33,7 +46,7 @@ void (function () {
     if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < 0.1) continue;
     if (vw * vh > area) { area = vw * vh; best = im; }
   }
-  if (!best) { w.alert('Tidak ada foto besar yang terlihat di layar. Buka postingannya atau klik fotonya sampai tampil besar, lalu klik tombol ini lagi.'); return; }
+  if (!best) { notice('Tidak ada foto besar yang terlihat di layar. Buka postingannya atau klik fotonya sampai tampil besar, lalu klik tombol ini lagi.'); return; }
   var box = best.closest('article,[role="article"],[aria-posinset]') || (single ? best.closest('[role="dialog"],[role="main"]') || d.body : null);
   function meta(k) { var e = d.querySelector('meta[property="' + k + '"],meta[name="' + k + '"]'); return e ? (e.getAttribute('content') || '').trim() : ''; }
   function said(e) { return e ? String(e.innerText || e.textContent || '').trim() : ''; }
@@ -128,9 +141,9 @@ void (function () {
   }
   var BLOCKED = 'Browser memblokir tab baru. Izinkan pop-up untuk situs ini, lalu klik tombolnya lagi.';
   var more = fb && !picked ? expanders(scope) : [];
-  if (!more.length) { if (!w.open(address(), 'neotivee-studio')) w.alert(BLOCKED); return; }
+  if (!more.length) { if (!w.open(address(), 'neotivee-studio')) notice(BLOCKED); return; }
   var win = w.open('', 'neotivee-studio');
-  if (!win) { w.alert(BLOCKED); return; }
+  if (!win) { notice(BLOCKED); return; }
   try { win.document.title = 'Mengirim ke Studio'; win.document.body.innerHTML = '<p style="font:15px sans-serif;padding:24px">Mengirim ke Studio…</p>'; } catch (e) {}
   for (var m = 0; m < more.length; m++) { try { more[m].click(); } catch (e) {} }
   w.setTimeout(function () { win.location.href = address(); }, 700);

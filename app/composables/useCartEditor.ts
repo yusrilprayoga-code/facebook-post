@@ -49,6 +49,7 @@ interface Snapshot {
 
 export function createCartEditor() {
   const ed = useVideoEditor()
+  const confirm = useConfirmDialog()
   const { doc, changed } = ed
 
   // ---------- what is shown and chosen ----------
@@ -168,18 +169,19 @@ export function createCartEditor() {
     setSegs(r.segs)
     t.value = r.t
   }
-  function removePicked() {
+  async function removePicked() {
     const p = pick.value
     const d = doc.value
     if (!p || !d) return
     if (p.kind === 'seg') {
       if (locks.video) return lockedNote('Video')
-      if (segs.value.length <= 1 && !window.confirm('Ini potongan terakhir. Hapus juga? Videonya jadi kosong sampai kamu menambah rekaman.')) return
+      if (segs.value.length <= 1 && !await confirm('Ini potongan terakhir. Hapus juga? Videonya jadi kosong sampai kamu menambah rekaman.', { confirmText: 'Hapus potongan', destructive: true })) return
       setSegs(removeSegment(segs.value, p.i))
     } else if (p.kind === 'card') {
       if (locks.text) return lockedNote('Teks')
       commit(() => d.cart.cards.splice(p.i, 1))
-    } else if (window.confirm('Hapus musik dari video ini?')) {
+    } else {
+      if (!await confirm('Hapus musik dari video ini?', { confirmText: 'Hapus musik', destructive: true })) return
       ed.removeMusic()
     }
     pick.value = null
@@ -237,18 +239,18 @@ export function createCartEditor() {
     t.value = segmentStarts(segs.value)[at] ?? t.value
     pick.value = { kind: 'seg', i: at }
   }
-  function resetTimeline() {
+  async function resetTimeline() {
     const d = doc.value
     if (!d?.cart.edit) return
-    if (!window.confirm('Atur ulang timeline? Belahan, pangkasan, urutan, kecepatan, dan cermin dibuang; timeline kembali mengikuti rekaman.')) return
+    if (!await confirm('Atur ulang timeline? Belahan, pangkasan, urutan, kecepatan, dan cermin dibuang; timeline kembali mengikuti rekaman.', { confirmText: 'Atur ulang timeline' })) return
     commit(() => (d.cart.edit = null))
     pick.value = null
   }
   /** "Potong jeda" rebuilds the timeline from the clips' speech parts: an edited timeline is rebuilt (after asking). */
-  function setTrim(on: boolean) {
+  async function setTrim(on: boolean) {
     const d = doc.value
     if (!d) return
-    if (d.cart.edit && !window.confirm('Timeline sudah kamu edit. Mengubah "Potong jeda" menyusun ulang timeline dari rekaman (editan timeline dibuang). Lanjut?')) return
+    if (d.cart.edit && !await confirm('Timeline sudah kamu edit. Mengubah "Potong jeda" menyusun ulang timeline dari rekaman (editan timeline dibuang). Lanjut?')) return
     commit(() => {
       d.cart.auto.trim = on
       d.cart.edit = null
@@ -280,10 +282,10 @@ export function createCartEditor() {
     const c = doc.value?.cart.cards[i]
     if (c) commit(() => Object.assign(c, patch))
   }
-  function refillCards() {
+  async function refillCards() {
     const d = doc.value
     if (!d) return
-    if (d.cart.cards.length && !window.confirm('Kartu teks diisi ulang dari teks di naskah rekam. Lanjut?')) return
+    if (d.cart.cards.length && !await confirm('Kartu teks diisi ulang dari teks di naskah rekam. Lanjut?')) return
     commit(() => (d.cart.cards = cardsFromShots(d.shoot.shots, total.value)))
   }
 
@@ -345,7 +347,7 @@ export function createCartEditor() {
     uploads.value = {}
   }
   async function removeClip(c: Clip) {
-    if (!window.confirm(`Hapus rekaman "${c.name}" dari studio? Potongannya di timeline ikut hilang. File aslinya di HP tidak ikut terhapus.`)) return
+    if (!await confirm(`Hapus rekaman "${c.name}" dari studio? Potongannya di timeline ikut hilang. File aslinya di HP tidak ikut terhapus.`, { confirmText: 'Hapus rekaman', destructive: true })) return
     await ed.removeClip(c.id)
     pick.value = null
   }

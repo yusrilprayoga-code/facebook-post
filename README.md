@@ -121,7 +121,7 @@ Sidebar di kiri bisa dibuka (ikon dan nama) atau ditutup (ikon saja, namanya mun
 - **Studio**: tempel link, antrean draft, pratinjau template berikutnya.
 - **Kirim** (`/kirim`): tempat bookmark Kirim ke Studio mendarat, sekaligus cara memasangnya.
 - **Batch**: banyak link/gambar sekaligus. Unduh semuanya sebagai ZIP (PNG + `.txt` per post), atau simpan semua ke `output/`. Keduanya memakai ukuran ekspor dari Atur (HD, 4K, atau keduanya).
-- **Video**: dari satu post, video fakta (kolase kertas, tanpa keranjang), video keranjang (rekaman sendiri + kartu fakta), dan video animasi (dibuat secret-animation lewat antrean Ruang Produksi), plus momen fenomena alam siap pakai (lihat bagian Video TikTok).
+- **Video**: dari satu post, video fakta (kolase kertas, tanpa keranjang), video keranjang (rekaman sendiri + kartu fakta), video animasi (dibuat secret-animation lewat antrean Ruang Produksi), dan video motion (rekamanmu + motion graphics UI yang mengikuti ketukan lagu), plus momen fenomena alam siap pakai (lihat bagian Video TikTok).
 - **Afiliasi**: video keranjang untuk seminggu sekaligus: etalase produkmu, rencana mingguan, sesi rekam dengan upload sekaligus, antrian render, paket posting, dan hasilnya (lihat bagian Afiliasi).
 - **Riwayat**: semua post dengan statusnya (Draft, Siap, Diekspor, Diunggah). Ada pencarian, filter, dan tombol buka folder hasil.
 - **Template**: lihat semua template, matikan yang tidak mau dipakai, atur seberapa sering muncul (1–5).
@@ -291,33 +291,130 @@ Editor video ditata seperti editor video di komputer dan memenuhi jendela: panel
 
 **Video animasi** (tab ketiga, lewat secret-animation)
 
-Animasi buatan sendiri dari fakta post. Videonya dibuat oleh secret-animation (mesin animasi di WSL) lewat antrean yang sama dengan tombol Produksi di Ruang Produksi (`E:\facebook-project\transform-ui`).
+Animasi buatan sendiri, dari post atau tanpa post. Videonya dibuat oleh secret-animation (mesin animasi di WSL) lewat antrean yang sama dengan tombol Produksi di Ruang Produksi (`E:\facebook-project\transform-ui`).
 
-1. Cek **Isi yang diceritakan**. Isinya diambil dari judul dan adegan video fakta (atau dari caption), satu fakta per baris. Hanya yang tertulis di sini yang boleh masuk video, jadi cek angka dan namanya. **Ambil dari post** mengisinya ulang.
-2. Pilih gayanya:
-   - **gaya**: Motion graphics 3D seperti E01, atau Diorama 3D;
+Ada dua tempat untuk membuatnya:
+
+- **Dari post**: buka post di menu Video, lalu tab **Video animasi**.
+- **Tanpa post**: tombol **Video animasi baru** di kepala menu Video (`/video/animasi`). Bawaannya **Umum** + **VO saya**, jadi cukup upload VO lalu kirim.
+
+Semua video animasi, dari post maupun tanpa post, terdaftar di menu Video bagian **Video animasi** beserta statusnya.
+
+1. Pilih **jenis video**:
+   - **Penjelas fakta**: cek **Isi yang diceritakan**. Isinya diambil dari judul dan adegan video fakta (atau dari caption), satu fakta per baris. Tanpa post, tulis faktanya sendiri. Hanya yang tertulis di sini yang boleh masuk video, jadi cek angka dan namanya. **Ambil dari post** mengisinya ulang.
+   - **Iklan produk**: cerita animasi yang memperkenalkan produk (masalah, jalan keluar, cara pakai, hasil, ajakan). Isi **Produk**, **Poin produk**, **Untuk siapa**, dan **Jangan diklaim**. Isiannya diambil dari produk video keranjang post itu kalau sudah ada.
+   - **Umum**: cerita bebas, tanpa produk dan tanpa keranjang. Dengan VO saya tidak ada yang wajib diisi, karena ceritanya ikut VO. **Ide cerita** boleh diisi untuk gambaran adegan. Tanpa VO, tulis idenya, lalu Claude Code menulis narasi dan adegannya. Judulnya diambil dari baris pertama ide, kata pertama VO, atau nama file VO.
+2. Pilih **suara**:
+   - **VO saya**: upload rekaman suaramu (MP3, M4A, WAV, OGG, FLAC, atau video yang dipakai suaranya saja, paling panjang 3 menit). Videonya dibuat mengikuti VO itu: panjangnya, kata-katanya, dan jeda napasnya. Claude Code mendengarkannya, mengukur waktu tiap kata, lalu membayangkan satu adegan untuk tiap kalimat. Suaramu dipakai apa adanya, tanpa suara AI.
+   - **Kata-kata di VO** boleh dikosongkan. Tempel naskahmu, atau klik **Tulis dengan Gemini** supaya Gemini menuliskannya beserta waktunya. Ini hanya dijalankan kalau diklik, karena suaranya dikirim ke Google.
+   - Atau suara AI: **VO AI + tanpa VO** (dua file), **VO AI**, atau **Tanpa VO**.
+3. Pilih tampilannya:
+   - **gaya**: Motion graphics 3D seperti E01, Diorama 3D, atau Cerita dengan tokoh (tokoh 3D mengalami masalahnya lalu menemukan jalan keluarnya);
    - **rasio**: 9:16, 1:1, atau 4:5;
-   - **durasi**: 20–60 detik;
-   - **suara**: VO + tanpa VO, dengan VO, atau tanpa VO;
-   - **bahasa narasi** dan **warna** (palet halaman atau bebas);
+   - **durasi**: 20–60 detik, atau ikut VO;
+   - **bahasa** dan **warna** (palet halaman atau bebas);
    - **subtitle di gambar**: file SRT selalu ikut, jadi teksnya tetap bisa diunggah sebagai CC.
 
-   Brief dan pilihan ini diingat browser per post.
-3. **Kirim ke produksi** menulis `hasil-render\_antrian\E02.json` (seri video penjelas: E02, E03, …). Isinya prompt lengkap: brief, pilihan, sumber, foto post sebagai referensi, aturan halaman fakta, dan perintah `status.py` untuk mencatat progres.
-4. **Claude Code di VS Code** yang memantau antrean mengambilnya dan membuat videonya. Belum ada yang memantau? Minta ke Claude Code: "pantau antrean produksi". Bisa juga **Salin prompt**, lalu tempel di chat Claude Code.
-5. Tab ini mengikuti langkahnya: Naskah, Suara, Cek, Sampul, Render, Catatan, Salin. Setelah selesai, tab ini memutar hasilnya dari `hasil-render\E02\`, lengkap dengan sampul, caption siap salin, SRT, dan tombol unduh. Kalau Ruang Produksi sedang jalan, ada tautan ke halaman videonya di sana.
+   Brief dan pilihan ini diingat browser per post. VO yang belum dikirim disimpan studio di `data\animasi\_draft\<post>\`.
+4. **Kirim ke produksi** menulis `hasil-render\_antrian\E02.json` (seri video penjelas: E02, E03, …). VO-nya ikut pindah ke `data\animasi\E02\`. Isi permintaannya prompt lengkap: brief, pilihan, VO dan transkripnya, sumber, foto post sebagai referensi, aturan halaman fakta atau iklan, dan perintah `status.py` untuk mencatat progres.
+5. **Claude Code di VS Code** yang memantau antrean mengambilnya dan membuat videonya. Belum ada yang memantau? Minta ke Claude Code: "pantau antrean produksi". Bisa juga **Salin prompt**, lalu tempel di chat Claude Code.
+6. Tab ini mengikuti langkahnya: Naskah, Suara, Cek, Sampul, Render, Catatan, Salin. Selama dikerjakan, layar tengah menampilkan prosesnya dan memperbaruinya sendiri setiap beberapa detik:
+   - frame terakhir yang selesai dirender;
+   - jumlah frame, persentase, dan perkiraan sisa waktu;
+   - tahap yang sedang jalan (misalnya "Menempel subtitle ke gambar");
+   - riwayat langkah beserta jamnya.
 
-Permintaan yang belum diambil bisa **dibatalkan**. Permintaan yang dibatalkan dari Ruang Produksi tampil "Tidak ada di antrean" dan bisa dihapus dari daftar.
+   Pipeline menulisnya ke `hasil-render\E02\data\progress.json` (frame dari `frames_progress.py`). Setelah selesai, tab ini memutar hasilnya dari `hasil-render\E02\`, lengkap dengan sampul, caption siap salin, SRT, dan tombol unduh. VO yang dikirim juga bisa diputar di sana. Kalau Ruang Produksi sedang jalan, ada tautan ke halaman videonya di sana.
+
+Permintaan yang belum diambil bisa **dibatalkan**. VO-nya kembali ke form, jadi bisa langsung dikirim lagi. Permintaan yang dibatalkan dari Ruang Produksi tampil "Tidak ada di antrean" dan bisa dihapus dari daftar.
 
 Studio hanya menulis permintaan di `_antrian`. Folder `hasil-render\E0x\` ditulis pipeline.
 
 Aturan di promptnya:
 
-- fakta hanya dari brief dan sumbernya;
+- penjelas fakta: fakta hanya dari brief, VO, dan sumbernya;
+- iklan produk: klaim hanya dari VO dan poin produk, tanpa "pasti", "paling", atau janji kesehatan, dan tanpa yang ada di Jangan diklaim. Produknya digambar sendiri, tanpa foto resmi atau logo merek lain;
 - gambar buatan sendiri, foto post hanya referensi;
-- tanpa keranjang kuning;
+- **tanpa keranjang kuning**, juga untuk iklan. TikTok Shop tidak mengizinkan konten animasi membawa keranjang. Pakai iklan animasi untuk memperkenalkan produknya, lalu arahkan penonton ke video rekaman produkmu yang berkeranjang;
 - hook di 2 detik pertama;
-- penutup berupa pertanyaan, lalu nama akun.
+- penutup: pertanyaan (fakta) atau kartu produk dengan ajakan (iklan), lalu nama akun.
+
+**Video motion** (tab keempat: videomu + motion graphics)
+
+Rekamanmu sendiri diberi motion graphics. Yang mengerjakan Claude Code, lewat antrean yang sama dengan Video animasi. Ada tiga gaya:
+
+- **Editorial** (bawaan, dari contoh video yang kamu kirim):
+  - rekamanmu berselang dengan ilustrasi motion graphics penuh layar yang menunjukkan isi ucapanmu (mockup HP, bar prompt yang mengetik, panel kode, diagram, kata besar di latar lime atau gelap);
+  - tulisan raksasa berdiri **di belakangmu**, karena orangnya dipotong per frame;
+  - kartu UI kecil melayang di dada;
+  - transisi sapuan lengkung, kartu yang membesar dengan latar blur, atau geser cepat;
+  - subtitle Poppins putih di bawah dagu.
+
+  Contoh jadinya M01.
+- **Podcast** (dari contoh video podcast yang kamu kirim):
+  - caption kinetik: satu kata kunci per potongan ditulis besar dengan huruf miring emas, kata lainnya kecil, tebal, putih;
+  - di bagian penting videomu mengecil ke jendela membulat di atas kertas krem, dengan stiker ilustrasi di lingkaran lime;
+  - chip lime ("Langkah 1", kata kunci), halo stiker di belakang kepala, dan sesekali judul penuh layar di kertas krem.
+- **UI motion**: satu bentuk yang terus berubah, misalnya tombol → loader → centang → dynamic island → music player → slider → toggle → tab → grafik → ⌘K → toast, lalu kembali ke tombol. Bentuknya berubah di setiap ketukan lagu dan digerakkan kursor dengan klik dan drag sungguhan.
+
+Ada dua tempat untuk membuatnya:
+
+- **Dari post**: buka post di menu Video, lalu tab **Video motion**.
+- **Tanpa post**: tombol **Video motion baru** di kepala menu Video (`/video/motion`).
+
+0. **Gaya**: Editorial, Podcast, atau UI motion (lihat di atas). Bagian State UI dan Cara gabung hanya muncul untuk UI motion.
+
+   Editorial dan Podcast dibuat dengan skill `video-motion` di `animation-skills`: satu berkas `edit.json` per video dan satu perintah per langkah. Efek visual dan color grading dipilih di nomor 8b dan 8c.
+1. **Video**: MP4, MOV, M4V, WEBM, atau MKV, paling panjang 10 menit.
+2. **Lagu** bebas royalti, misalnya dari Mixkit (tombol **Cari di Mixkit**): MP3, M4A, WAV, OGG, atau FLAC. Untuk UI motion pilih sekitar 120 BPM: ketukannya diukur, dan di setiap ketukan ada gerakan. Tanpa lagu, ketukannya 120 BPM tetap dan tanpa musik. Untuk editorial, lagu opsional dan diletakkan pelan di bawah suaramu.
+3. **8–12 state UI** (UI motion). Urutannya tetap seperti rantai di skill dan kembali ke state pertama, jadi videonya bisa diulang mulus. Geser progress dan volume slider selalu ikut music player.
+4. **Warna**:
+   - **Hitam-putih**: hitam dan putih murni, seperti contoh skill.
+   - **Satu aksen**: hitam-putih dengan satu warna.
+   - **Bebas**: pilih sampai 6 warna, urutannya dari yang paling banyak dipakai. Kalau tidak memilih, Claude Code menyusun palet dari warna videomu. Warnanya tetap rata, tanpa gradien atau glow.
+5. **Cara gabung**:
+   - **UI di atas video**: bentuknya melayang di bagian rekaman yang kosong, tidak menutupi wajah atau produk.
+   - **Video di dalam bentuk**: kanvas abu-abu hangat, dan rekamanmu diputar di dalam bentuk saat jadi player atau island.
+6. **Ukuran** (ikut video, 9:16, atau 1:1 1440×1440) dan **suara asli video** (pelan di bawah lagu, asli, atau mati).
+7. **Penempatan**:
+   - **Awal sampai akhir**: UI ikut dari detik pertama sampai videonya habis.
+   - **Di awal**: satu putaran 7 bar (sekitar 14 detik), lalu video berlanjut tanpa UI.
+   - **Rentang**: dari detik sekian sampai detik sekian. Di luar rentang itu video tampil bersih.
+
+   Rentang yang panjang punya pilihan isi:
+   - **Satu alur**: state disebar mengikuti isi videomu tanpa pengulangan, paling panjang 64 bar (sekitar 2 menit). Rentang yang lebih panjang mengulang alur itu.
+   - **Diulang**: putaran 7 bar yang sama berulang dengan sambungan mulus.
+
+   Di bawah pilihannya tertulis rentang dan jumlah bar pada 120 BPM.
+8. **Subtitle** dari ucapan di videomu (muncul kalau videonya bersuara):
+   - **Pakai**: ditulis di layar, rendah dan tidak menabrak UI, dengan kata yang sedang diucapkan diberi warna aksen.
+   - **Tanpa**: hanya UI.
+   - **Keduanya**: dua file dari render yang sama, dengan dan tanpa subtitle.
+
+   Subtitle mengikuti persis yang terdengar dan ikut sebagai file .srt.
+
+   8b. **Color grading**:
+   - **Tanpa** (bawaan): warna rekamanmu tetap seperti aslinya.
+   - **Pakai**: grade sinematik. Sorotannya hangat, bayangannya teal, dan kontrasnya filmik. Hanya rekamanmu yang di-grade; ilustrasi dan teks tidak.
+
+   8c. **Efek visual**: tombol yang bisa dinyalakan atau dimatikan satu per satu. Efeknya mengikuti potongan dan bunyi.
+   - **Glare transisi** (nyala): sapuan cahaya diagonal yang hangat melintas di setiap potongan.
+   - **Zoom blur** (nyala): blur radial singkat tepat di potongan.
+   - **Glitch** (nyala): warna RGB terbelah sesaat di kata ancaman.
+   - **Getar** (mati): layar bergetar saat kata besar atau cap mendarat.
+   - **Kilat** (mati): kilatan putih singkat saat kata besar mendarat.
+9. **Teks di UI** (opsional): hanya kata yang kamu tulis dan kata UI umum. Kalau di catatan kamu minta UI "berdasarkan video", kata-katanya diambil dari ucapanmu, tanpa klaim tambahan.
+
+Lalu **Kirim ke produksi**. Prosesnya dua tahap:
+
+1. **Rencana**:
+   - **Editorial dan Podcast**: daftar segmen. Tiap segmen berisi kapan kamu tampil, kapan ilustrasi apa, kata yang berdiri di belakangmu, kartu, dan transisinya.
+   - **UI motion**: daftar state di grid ketukan lagu, satu putaran (7 bar, atau sepanjang rentang kalau memilih satu alur).
+
+   Belum ada render di tahap ini. Rencananya tampil di tab ini dengan tombol **Setujui & render** dan **Minta ubah rencana**.
+2. **Render** (setelah disetujui): Claude Code menulis animasinya dan mengecek satu frame per ketukan (tampil di tab ini). Setelah itu ia merender 60 fps dengan motion blur dan menggabungkannya dengan videomu. Kalau subtitle dibuat keduanya, di atas pemutar ada pilihan **Dengan subtitle / Tanpa subtitle**.
+
+ID-nya seri M (`hasil-render\_antrian\M01.json`, hasil di `hasil-render\M01\`). Video dan lagu yang belum dikirim disimpan di `data\motion\_draft\<post>\`, lalu pindah ke `data\motion\M01\`. Permintaan yang belum dikerjakan, atau rencana yang belum disetujui, bisa dibatalkan; video dan lagunya kembali ke form.
 
 **Aturan TikTok yang perlu diingat.** Aturannya sering berubah, jadi cek lagi di aplikasi.
 
@@ -381,6 +478,9 @@ Data menu ini ada di `data/affiliate.json`. Videonya sendiri tersimpan di rencan
 | `data/affiliate.json` | menu Afiliasi: etalase produk, rencana mingguan, hasil tiap video, view harian akun, dan pembanding video biasa |
 | `output/tiktok/YYYY-MM-DD/` | video TikTok: `<judul>-<jam>.mp4` (fakta) dan `<judul>-keranjang-<jam>.mp4`, masing-masing dengan `.txt` |
 | `data/animasi.json` | video animasi tiap post: ID (E02, E03, …), pilihan, dan prompt yang dikirim |
+| `data/animasi/` | VO dari kamu: `_draft/<post>/` selama belum dikirim (`_draft/mandiri/` untuk video tanpa post), `E0x/` setelah dikirim (dibaca Claude Code dari WSL) |
+| `data/motion.json` | video motion tiap post: ID (M01, M02, …), pilihan, tahap (rencana atau render), dan prompt terakhir yang dikirim |
+| `data/motion/` | video dan lagu dari kamu: `_draft/<post>/` selama belum dikirim, `M0x/` setelah dikirim (dibaca Claude Code dari WSL) |
 | `..\hasil-render\_antrian\E0x.json` | permintaan produksi ke secret-animation, dibaca Claude Code dan Ruang Produksi |
 | `..\hasil-render\E0x\` | hasil video animasi (ditulis pipeline, dibaca studio) |
 | `test-output/` | contoh render dari `npm run contoh` |

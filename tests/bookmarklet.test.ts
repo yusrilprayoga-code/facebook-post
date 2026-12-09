@@ -27,6 +27,7 @@ function postBox(o: { text?: string; author?: string; links?: string[] }) {
 
 function fakeWindow(o: { href: string; imgs: FakeImg[]; selection?: string; meta?: Record<string, string>; title?: string; main?: object; blocked?: boolean }) {
   const main = o.main ?? null
+  const notifications: string[] = []
   const imgs = o.imgs.map(i => ({
     currentSrc: i.src,
     src: i.src,
@@ -38,7 +39,14 @@ function fakeWindow(o: { href: string; imgs: FakeImg[]; selection?: string; meta
   }))
   const document = {
     title: o.title ?? '',
-    body: { body: true },
+    body: {
+      body: true,
+      appendChild: (element: { textContent: string }) => {
+        notifications.push(element.textContent)
+        return element
+      },
+    },
+    createElement: () => ({ style: {} as Record<string, string>, textContent: '', setAttribute: vi.fn() }),
     querySelectorAll: (s: string) => (s === 'img' ? imgs : []),
     querySelector: (s: string) => {
       const key = Object.keys(o.meta ?? {}).find(k => s.startsWith(`meta[property="${k}"]`))
@@ -52,25 +60,27 @@ function fakeWindow(o: { href: string; imgs: FakeImg[]; selection?: string; meta
     innerHeight: 800,
     getComputedStyle: () => ({ visibility: 'visible', display: 'block', opacity: '1' }),
     getSelection: () => o.selection ?? '',
-    alert: vi.fn(),
+    setTimeout: vi.fn(),
     open: vi.fn(() => (o.blocked ? null : {})),
+    notifications,
   }
 }
 
-/** Run the bookmark on a fake page; returns what it would open in the studio (or null) and the alerts. */
+/** Run the bookmark on a fake page; returns what it would open in the studio (or null) and its notices. */
 function click(win: ReturnType<typeof fakeWindow>) {
   new Function('window', bookmarkletCode(STUDIO, KEY))(win)
   const call = win.open.mock.calls[0] as unknown as [string, string] | undefined
-  if (!call) return { sent: null, target: '', alerts: win.alert.mock.calls.map(c => String(c[0])) }
+  if (!call) return { sent: null, target: '', notifications: win.notifications }
   const [url, target] = call
   expect(url.startsWith(`${STUDIO}/kirim?t=`)).toBe(true)
-  return { sent: readKirimHash(new URL(url).hash), target, alerts: win.alert.mock.calls.map(c => String(c[0])) }
+  return { sent: readKirimHash(new URL(url).hash), target, notifications: win.notifications }
 }
 
 describe('Kirim ke Studio bookmark', () => {
   it('is one line of JavaScript behind a javascript: link', () => {
     const code = bookmarkletCode(`${STUDIO}/`, KEY)
     expect(code).not.toContain('\n')
+    expect(code).not.toMatch(/\.alert\s*\(/)
     expect(code).toContain(`STUDIO = "${STUDIO}"`)
     expect(() => new Function(code)).not.toThrow()
     const href = bookmarkletHref(STUDIO, KEY)
@@ -92,8 +102,8 @@ describe('Kirim ke Studio bookmark', () => {
         { src: 'https://scontent.xx.fbcdn.net/c.jpg', rect: [300, 1400, 900, 900], natural: [1080, 1080], box: postA },
       ],
     })
-    const { sent, target, alerts } = click(win)
-    expect(alerts).toEqual([])
+    const { sent, target, notifications } = click(win)
+    expect(notifications).toEqual([])
     expect(target).toBe('neotivee-studio')
     expect(sent).toEqual({
       imageUrl: 'https://scontent.xx.fbcdn.net/b.jpg',
@@ -149,16 +159,16 @@ describe('Kirim ke Studio bookmark', () => {
     const none = fakeWindow({ href: 'https://www.facebook.com/', imgs: [{ src: 'https://scontent.xx.fbcdn.net/s.jpg', rect: [0, 0, 120, 120], natural: [120, 120] }] })
     const r1 = click(none)
     expect(r1.sent).toBeNull()
-    expect(r1.alerts[0]).toMatch(/Tidak ada foto besar/)
+    expect(r1.notifications[0]).toMatch(/Tidak ada foto besar/)
 
     const studio = fakeWindow({ href: `${STUDIO}/post/abc`, imgs: [{ src: `${STUDIO}/api/media/x`, rect: [0, 0, 600, 600], natural: [1080, 1350] }] })
     const r2 = click(studio)
     expect(r2.sent).toBeNull()
-    expect(r2.alerts[0]).toMatch(/bukan di Studio/)
+    expect(r2.notifications[0]).toMatch(/bukan di Studio/)
 
     const blocked = fakeWindow({ href: 'https://www.facebook.com/', blocked: true, imgs: [{ src: 'https://scontent.xx.fbcdn.net/b.jpg', rect: [0, 0, 500, 500], natural: [800, 800] }] })
     new Function('window', bookmarkletCode(STUDIO, KEY))(blocked)
-    expect(String(blocked.alert.mock.calls[0]?.[0])).toMatch(/pop-up/)
+    expect(blocked.notifications[0]).toMatch(/pop-up/)
   })
 })
 
